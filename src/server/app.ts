@@ -431,6 +431,17 @@ function generateNextOrderNumber(orders: Order[], shopPrefix: string): string {
 
 export function createApp() {
   const app = express();
+  app.use((req, _res, next) => {
+    const rawUrl = req.url || '/';
+    const parsed = new URL(rawUrl, 'http://localhost');
+    const rewrittenPath = parsed.searchParams.get('__path');
+    if (rewrittenPath) {
+      parsed.searchParams.delete('__path');
+      const qs = parsed.searchParams.toString();
+      req.url = qs ? `${rewrittenPath}?${qs}` : rewrittenPath;
+    }
+    next();
+  });
   app.use(express.json({ limit: '5mb' }));
   app.use((req, _res, next) => {
     if (typeof req.body === 'string') {
