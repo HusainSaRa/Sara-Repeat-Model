@@ -1,0 +1,82 @@
+{
+  "credentials": [
+    {
+      "id": "cred-admin-1",
+      "shop": "ALL",
+      "userId": "admin",
+      "password": "123",
+      "role": "ADMIN",
+      "status": "ACTIVE"
+    },
+    {
+      "id": "cred-store-to",
+      "shop": "TO",
+      "userId": "store_to",
+      "password": "123",
+      "role": "STORE",
+      "status": "ACTIVE"
+    }
+  ],
+  "shops": [
+    {
+      "id": "shop-to",
+      "shopName": "TO Store",
+      "shopPrefix": "TO",
+      "status": "ACTIVE"
+    },
+    {
+      "id": "shop-sr",
+      "shopName": "Sara Main",
+      "shopPrefix": "SR",
+      "status": "ACTIVE"
+    }
+  ],
+  "sizes": [
+    {
+      "id": "size-s-3xl",
+      "sizeName": "S to 3XL",
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL",
+        "2XL",
+        "3XL"
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "size-1-5",
+      "sizeName": "1 to 5",
+      "sizes": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "status": "ACTIVE"
+    },
+    {
+      "id": "size-54-60",
+      "sizeName": "54 to 60",
+      "sizes": [
+        "54",
+        "56",
+        "58",
+        "60"
+      ],
+      "status": "ACTIVE"
+    }
+  ],
+  "orders": [],
+  "settings": {
+    "googleScriptUrl": "",
+    "notifyPhone1": "",
+    "notifyPhone2": "",
+    "whatsappWebhookUrl": "",
+    "lastSyncAt": null,
+    "lastSyncStatus": "idle",
+    "lastSyncMessage": "Not connected yet. Paste your Google Apps Script Web App URL to enable live sheet sync."
+  }
+}

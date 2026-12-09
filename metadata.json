@@ -1,0 +1,6 @@
+{
+  "name": "Sara Repeat Model Requirements",
+  "description": "Colorful retail repeat model order management, size matrix, shop credentials, reports with 7-day auto-cleanup, and real-time Google Apps Script Google Sheets sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

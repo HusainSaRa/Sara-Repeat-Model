@@ -1,0 +1,83 @@
+export type UserRole = 'ADMIN' | 'STORE';
+export type RecordStatus = 'ACTIVE' | 'INACTIVE';
+
+export interface Credential {
+  id: string;
+  shop: string;
+  userId: string;
+  password: string;
+  role: UserRole;
+  status: RecordStatus;
+}
+
+export interface Shop {
+  id: string;
+  shopName: string;
+  shopPrefix: string;
+  status: RecordStatus;
+}
+
+export interface SizeGroup {
+  id: string;
+  sizeName: string;
+  sizes: string[];
+  status: RecordStatus;
+}
+
+export interface SizeQty {
+  size: string;
+  qty: number;
+}
+
+export interface OrderItem {
+  id: string;
+  modelNumber: string;
+  imageUrl: string;
+  colour: string;
+  sizeName: string;
+  sizeQtys: SizeQty[];
+  totalQty: number;
+}
+
+export interface Order {
+  id: string;
+  orderNumber: string;
+  shopPrefix: string;
+  date: string;
+  orderQty: number;
+  items: OrderItem[];
+  receivedByAdmin: boolean;
+  receivedAt: number | null;
+  createdAt: number;
+  createdBy: string;
+}
+
+export interface SyncSettings {
+  googleScriptUrl: string;
+  notifyPhone1: string;
+  notifyPhone2: string;
+  callmebotKey1: string;
+  callmebotKey2: string;
+  notifyEmail1: string;
+  notifyEmail2: string;
+  whatsappWebhookUrl: string;
+  loginPhotoUrl: string;
+  lastSyncAt: number | null;
+  lastSyncStatus: 'idle' | 'synced' | 'error';
+  lastSyncMessage: string;
+}
+
+export interface AppDatabase {
+  credentials: Credential[];
+  shops: Shop[];
+  sizes: SizeGroup[];
+  orders: Order[];
+  settings: SyncSettings;
+}
+
+export interface AuthUser {
+  id: string;
+  userId: string;
+  shop: string;
+  role: UserRole;
+}
