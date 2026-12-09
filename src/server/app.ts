@@ -851,5 +851,12 @@ export function createApp() {
     res.json(result);
   });
 
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      ok: false,
+      error: `API route not found: ${req.method} ${req.originalUrl || req.url}`,
+    });
+  });
+
   return app;
 }
