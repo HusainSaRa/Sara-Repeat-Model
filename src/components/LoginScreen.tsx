@@ -42,7 +42,8 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       try {
         data = JSON.parse(text);
       } catch {
-        setError(`Server error (HTTP ${res.status}). Check API / environment setup.`);
+        const snippet = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140);
+        setError(`Server error (HTTP ${res.status})${snippet ? `: ${snippet}` : '. Check API / environment setup.'}`);
         return;
       }
       if (!res.ok || !data.ok || !data.user) {

@@ -432,6 +432,18 @@ function generateNextOrderNumber(orders: Order[], shopPrefix: string): string {
 export function createApp() {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
+  app.use((req, _res, next) => {
+    if (typeof req.body === 'string') {
+      try {
+        req.body = JSON.parse(req.body);
+      } catch {
+        req.body = {};
+      }
+    } else if (!req.body || typeof req.body !== 'object') {
+      req.body = {};
+    }
+    next();
+  });
 
   app.get('/api/events', (req, res) => {
     if (IS_SERVERLESS) {
@@ -462,60 +474,72 @@ export function createApp() {
     });
   });
 
-  app.get('/api/public-branding', async (_req, res) => {
-    const db = await ensureFreshDbForServerless();
-    res.json({ loginPhotoUrl: db.settings.loginPhotoUrl || '' });
+  app.get('/api/public-branding', async (_req, res, next) => {
+    try {
+      const db = await ensureFreshDbForServerless();
+      res.json({ loginPhotoUrl: db.settings.loginPhotoUrl || '' });
+    } catch (err) {
+      next(err);
+    }
   });
 
-  app.post('/api/auth/login', async (req, res) => {
-    const { userId, password } = req.body as { userId?: string; password?: string };
-    const db = await ensureFreshDbForServerless();
-    const matched = db.credentials.find(
-      (c) =>
-        c.userId.trim().toLowerCase() === String(userId || '').trim().toLowerCase() &&
-        c.password === String(password || '')
-    );
+  app.post('/api/auth/login', async (req, res, next) => {
+    try {
+      const { userId, password } = (req.body || {}) as { userId?: string; password?: string };
+      const db = await ensureFreshDbForServerless();
+      const matched = db.credentials.find(
+        (c) =>
+          c.userId.trim().toLowerCase() === String(userId || '').trim().toLowerCase() &&
+          c.password === String(password || '')
+      );
 
-    if (!matched) {
-      res.status(401).json({ ok: false, error: 'Invalid User ID or Password' });
-      return;
-    }
-    if (matched.status !== 'ACTIVE') {
-      res.status(403).json({ ok: false, error: 'This account is currently INACTIVE. Contact Admin.' });
-      return;
-    }
+      if (!matched) {
+        res.status(401).json({ ok: false, error: 'Invalid User ID or Password' });
+        return;
+      }
+      if (matched.status !== 'ACTIVE') {
+        res.status(403).json({ ok: false, error: 'This account is currently INACTIVE. Contact Admin.' });
+        return;
+      }
 
-    res.json({
-      ok: true,
-      user: {
-        id: matched.id,
-        userId: matched.userId,
-        shop: matched.shop,
-        role: matched.role,
-      },
-    });
-  });
-
-  app.get('/api/state', async (req, res) => {
-    const db = await ensureFreshDbForServerless();
-    if (cleanupExpiredOrders(db)) {
-      await persistAndSync(db, '7-day auto-cleanup');
-    }
-    const role = String(req.query.role || 'STORE').toUpperCase();
-    if (role !== 'ADMIN') {
       res.json({
-        credentials: [],
-        shops: db.shops,
-        sizes: db.sizes,
-        orders: db.orders,
-        settings: {
-          ...db.settings,
-          googleScriptUrl: getEffectiveScriptUrl(db) ? 'configured' : '',
+        ok: true,
+        user: {
+          id: matched.id,
+          userId: matched.userId,
+          shop: matched.shop,
+          role: matched.role,
         },
       });
-      return;
+    } catch (err) {
+      next(err);
     }
-    res.json(db);
+  });
+
+  app.get('/api/state', async (req, res, next) => {
+    try {
+      const db = await ensureFreshDbForServerless();
+      if (cleanupExpiredOrders(db)) {
+        await persistAndSync(db, '7-day auto-cleanup');
+      }
+      const role = String(req.query.role || 'STORE').toUpperCase();
+      if (role !== 'ADMIN') {
+        res.json({
+          credentials: [],
+          shops: db.shops,
+          sizes: db.sizes,
+          orders: db.orders,
+          settings: {
+            ...db.settings,
+            googleScriptUrl: getEffectiveScriptUrl(db) ? 'configured' : '',
+          },
+        });
+        return;
+      }
+      res.json(db);
+    } catch (err) {
+      next(err);
+    }
   });
 
   app.get('/api/orders/next-number', async (req, res) => {
@@ -856,6 +880,11 @@ export function createApp() {
       ok: false,
       error: `API route not found: ${req.method} ${req.originalUrl || req.url}`,
     });
+  });
+
+  app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    const message = err instanceof Error ? err.message : String(err);
+    res.status(500).json({ ok: false, error: `Server error: ${message}` });
   });
 
   return app;
