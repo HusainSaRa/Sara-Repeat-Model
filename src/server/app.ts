@@ -454,6 +454,14 @@ export function createApp() {
     });
   });
 
+  app.get('/api/health', (_req, res) => {
+    res.json({
+      ok: true,
+      serverless: IS_SERVERLESS,
+      hasEnvScriptUrl: Boolean((process.env.GOOGLE_SCRIPT_URL || '').trim()),
+    });
+  });
+
   app.get('/api/public-branding', async (_req, res) => {
     const db = await ensureFreshDbForServerless();
     res.json({ loginPhotoUrl: db.settings.loginPhotoUrl || '' });

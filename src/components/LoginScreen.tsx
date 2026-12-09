@@ -37,14 +37,21 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId, password }),
       });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setError(data.error || 'Invalid credentials');
+      const text = await res.text();
+      let data: { ok?: boolean; error?: string; user?: AuthUser } = {};
+      try {
+        data = JSON.parse(text);
+      } catch {
+        setError(`Server error (HTTP ${res.status}). Check API / environment setup.`);
+        return;
+      }
+      if (!res.ok || !data.ok || !data.user) {
+        setError(data.error || `Login failed (HTTP ${res.status})`);
         return;
       }
       onLoginSuccess(data.user);
-    } catch {
-      setError('Connection error. Please try again.');
+    } catch (err) {
+      setError(err instanceof Error ? `Connection error: ${err.message}` : 'Connection error. Please try again.');
     } finally {
       setLoading(false);
     }
