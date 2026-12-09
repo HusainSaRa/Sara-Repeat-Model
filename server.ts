@@ -9,7 +9,7 @@ import {
   loadDatabase,
   saveDatabase,
   syncToGoogleSheet,
-} from './src/server/app.ts';
+} from './src/server/app';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);

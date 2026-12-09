@@ -1,8 +1,8 @@
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import type { AppDatabase, Credential, Order, Shop, SizeGroup } from '../types.ts';
-import { sortSizes } from '../utils/sizeSort.ts';
+import type { AppDatabase, Credential, Order, Shop, SizeGroup } from '../types';
+import { sortSizes } from '../utils/sizeSort';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
