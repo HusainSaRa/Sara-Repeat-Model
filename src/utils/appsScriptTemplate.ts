@@ -167,6 +167,7 @@ function doGet(e) {
             notifyEmail2: settingsMap.notifyEmail2 || '',
             whatsappWebhookUrl: settingsMap.whatsappWebhookUrl || '',
             loginPhotoUrl: settingsMap.loginPhotoUrl || '',
+            backgroundPhotoUrl: settingsMap.backgroundPhotoUrl || '',
           }
         }
       })).setMimeType(ContentService.MimeType.JSON);
@@ -283,6 +284,7 @@ function doPost(e) {
 
     const settings = db.settings || {};
     const safePhoto = String(settings.loginPhotoUrl || '');
+    const safeBgPhoto = String(settings.backgroundPhotoUrl || '');
     writeSheetRows(ss, SHEETS.SETTINGS, ['Key', 'Value'], [
       ['notifyPhone1', settings.notifyPhone1 || ''],
       ['notifyPhone2', settings.notifyPhone2 || ''],
@@ -290,6 +292,7 @@ function doPost(e) {
       ['notifyEmail2', settings.notifyEmail2 || ''],
       ['whatsappWebhookUrl', settings.whatsappWebhookUrl || ''],
       ['loginPhotoUrl', safePhoto.length <= 48000 ? safePhoto : ''],
+      ['backgroundPhotoUrl', safeBgPhoto.length <= 48000 ? safeBgPhoto : ''],
       ['lastUpdated', new Date().toISOString()]
     ]);
 

@@ -3,6 +3,7 @@ import { Eye, EyeOff, Lock, Layers, User } from 'lucide-react';
 import type { AuthUser } from '../types';
 
 const LOGIN_PHOTO_CACHE_KEY = 'sara_repeat_login_photo_v1';
+const BG_PHOTO_CACHE_KEY = 'sara_repeat_bg_photo_v1';
 
 interface LoginScreenProps {
   onLoginSuccess: (user: AuthUser, loginPhotoUrl?: string) => void;
@@ -21,6 +22,13 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
       return '';
     }
   });
+  const [backgroundPhotoUrl, setBackgroundPhotoUrl] = useState(() => {
+    try {
+      return localStorage.getItem(BG_PHOTO_CACHE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
 
   useEffect(() => {
     fetch('/api/public-branding')
@@ -33,6 +41,18 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
               localStorage.setItem(LOGIN_PHOTO_CACHE_KEY, data.loginPhotoUrl);
             } else {
               localStorage.removeItem(LOGIN_PHOTO_CACHE_KEY);
+            }
+          } catch {
+            // ignore storage quota errors
+          }
+        }
+        if (data && typeof data.backgroundPhotoUrl === 'string') {
+          setBackgroundPhotoUrl(data.backgroundPhotoUrl);
+          try {
+            if (data.backgroundPhotoUrl) {
+              localStorage.setItem(BG_PHOTO_CACHE_KEY, data.backgroundPhotoUrl);
+            } else {
+              localStorage.removeItem(BG_PHOTO_CACHE_KEY);
             }
           } catch {
             // ignore storage quota errors
@@ -76,8 +96,18 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-100 via-violet-100 to-teal-100 flex items-center justify-center p-4 sm:p-8">
-      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden shadow-xl border border-indigo-200 bg-white/85 backdrop-blur-md">
+    <div className="min-h-screen relative bg-gradient-to-br from-indigo-100 via-violet-100 to-teal-100 flex items-center justify-center p-4 sm:p-8 overflow-hidden">
+      {backgroundPhotoUrl && (
+        <img
+          src={backgroundPhotoUrl}
+          alt=""
+          aria-hidden="true"
+          referrerPolicy="no-referrer"
+          onError={() => setBackgroundPhotoUrl('')}
+          className="fixed inset-0 w-full h-full object-cover pointer-events-none select-none z-0 opacity-25"
+        />
+      )}
+      <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden shadow-xl border border-indigo-200 bg-white/85 backdrop-blur-md">
         {/* Left Colorful Pastel Brand Showcase */}
         <div className="lg:col-span-6 p-8 sm:p-10 bg-gradient-to-br from-indigo-200 via-violet-200 to-fuchsia-200 text-indigo-950 flex flex-col justify-between gap-6">
           <div className="flex items-start gap-3.5">

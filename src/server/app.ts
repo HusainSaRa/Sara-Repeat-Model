@@ -86,6 +86,7 @@ export function getSeedData(): AppDatabase {
       notifyEmail2: '',
       whatsappWebhookUrl: '',
       loginPhotoUrl: '',
+      backgroundPhotoUrl: '',
       lastSyncAt: null,
       lastSyncStatus: 'idle',
       lastSyncMessage: envUrl
@@ -313,6 +314,9 @@ export async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolea
       if (remote.settings.loginPhotoUrl) {
         db.settings.loginPhotoUrl = remote.settings.loginPhotoUrl;
       }
+      if (remote.settings.backgroundPhotoUrl !== undefined) {
+        db.settings.backgroundPhotoUrl = remote.settings.backgroundPhotoUrl;
+      }
     }
 
     db.settings.lastSyncAt = Date.now();
@@ -529,7 +533,10 @@ export function createApp() {
   app.get('/api/public-branding', async (_req, res, next) => {
     try {
       const db = await ensureFreshDbForServerless();
-      res.json({ loginPhotoUrl: db.settings.loginPhotoUrl || '' });
+      res.json({
+        loginPhotoUrl: db.settings.loginPhotoUrl || '',
+        backgroundPhotoUrl: db.settings.backgroundPhotoUrl || '',
+      });
     } catch (err) {
       next(err);
     }
@@ -853,6 +860,7 @@ export function createApp() {
       notifyEmail2: body.notifyEmail2 !== undefined ? String(body.notifyEmail2).trim() : db.settings.notifyEmail2,
       whatsappWebhookUrl: body.whatsappWebhookUrl !== undefined ? String(body.whatsappWebhookUrl).trim() : db.settings.whatsappWebhookUrl,
       loginPhotoUrl: body.loginPhotoUrl !== undefined ? String(body.loginPhotoUrl).trim() : db.settings.loginPhotoUrl,
+      backgroundPhotoUrl: body.backgroundPhotoUrl !== undefined ? String(body.backgroundPhotoUrl).trim() : db.settings.backgroundPhotoUrl,
     };
     saveDatabase(db);
     broadcastUpdate();

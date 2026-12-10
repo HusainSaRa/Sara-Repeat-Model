@@ -62,6 +62,7 @@ export interface SyncSettings {
   notifyEmail2: string;
   whatsappWebhookUrl: string;
   loginPhotoUrl: string;
+  backgroundPhotoUrl: string;
   lastSyncAt: number | null;
   lastSyncStatus: 'idle' | 'synced' | 'error';
   lastSyncMessage: string;

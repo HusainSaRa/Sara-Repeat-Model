@@ -31,6 +31,7 @@ type PageKey = 'order' | 'reports' | 'credentials' | 'shop' | 'size';
 
 const AUTH_STORAGE_KEY = 'sara_repeat_auth_user_v1';
 const LOGIN_PHOTO_CACHE_KEY = 'sara_repeat_login_photo_v1';
+const BG_PHOTO_CACHE_KEY = 'sara_repeat_bg_photo_v1';
 
 const EMPTY_DB: AppDatabase = {
   credentials: [],
@@ -47,6 +48,7 @@ const EMPTY_DB: AppDatabase = {
     notifyEmail2: '',
     whatsappWebhookUrl: '',
     loginPhotoUrl: '',
+    backgroundPhotoUrl: '',
     lastSyncAt: null,
     lastSyncStatus: 'idle',
     lastSyncMessage: '',
@@ -76,6 +78,13 @@ export default function App() {
       return '';
     }
   });
+  const [cachedBgPhoto, setCachedBgPhoto] = useState(() => {
+    try {
+      return localStorage.getItem(BG_PHOTO_CACHE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
 
   const fetchState = useCallback(
     async (forceFresh = false) => {
@@ -96,6 +105,18 @@ export default function App() {
                 localStorage.setItem(LOGIN_PHOTO_CACHE_KEY, data.settings.loginPhotoUrl);
               } else {
                 localStorage.removeItem(LOGIN_PHOTO_CACHE_KEY);
+              }
+            } catch {
+              // ignore storage errors
+            }
+          }
+          if (typeof data.settings?.backgroundPhotoUrl === 'string') {
+            setCachedBgPhoto(data.settings.backgroundPhotoUrl);
+            try {
+              if (data.settings.backgroundPhotoUrl) {
+                localStorage.setItem(BG_PHOTO_CACHE_KEY, data.settings.backgroundPhotoUrl);
+              } else {
+                localStorage.removeItem(BG_PHOTO_CACHE_KEY);
               }
             } catch {
               // ignore storage errors
@@ -372,7 +393,17 @@ export default function App() {
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 relative">
+        {(db.settings.backgroundPhotoUrl || cachedBgPhoto) && (
+          <img
+            src={db.settings.backgroundPhotoUrl || cachedBgPhoto}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            onError={() => setCachedBgPhoto('')}
+            className="fixed inset-0 lg:left-64 w-full lg:w-[calc(100%-16rem)] h-full object-cover pointer-events-none select-none z-0 opacity-25"
+          />
+        )}
         {/* Top Bar Contract (3-Zone Header) */}
         <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-indigo-200 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-8">
           <div className="flex items-center gap-3 min-w-0">
@@ -423,7 +454,7 @@ export default function App() {
         </header>
 
         {/* Active Module Viewport */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="relative z-10 flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {loading ? (
             <div className="rounded-2xl bg-white/80 border border-indigo-200 p-10 text-center text-indigo-900 font-semibold">
               Loading live workspace data...

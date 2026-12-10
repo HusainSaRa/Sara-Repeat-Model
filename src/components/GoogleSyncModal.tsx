@@ -39,6 +39,7 @@ export function GoogleSyncModal({
   const [notifyEmail2, setNotifyEmail2] = useState(settings.notifyEmail2 || '');
   const [whatsappWebhookUrl, setWhatsappWebhookUrl] = useState(settings.whatsappWebhookUrl || '');
   const [loginPhotoUrl, setLoginPhotoUrl] = useState(settings.loginPhotoUrl || '');
+  const [backgroundPhotoUrl, setBackgroundPhotoUrl] = useState(settings.backgroundPhotoUrl || '');
   const [copied, setCopied] = useState(false);
   const [showScriptCode, setShowScriptCode] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -57,6 +58,7 @@ export function GoogleSyncModal({
       setNotifyEmail2(settings.notifyEmail2 || '');
       setWhatsappWebhookUrl(settings.whatsappWebhookUrl || '');
       setLoginPhotoUrl(settings.loginPhotoUrl || '');
+      setBackgroundPhotoUrl(settings.backgroundPhotoUrl || '');
       setFeedback(null);
     }
     wasOpenRef.current = isOpen;
@@ -70,14 +72,11 @@ export function GoogleSyncModal({
     setTimeout(() => setCopied(false), 2500);
   };
 
-  const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const compressImageToDataUrl = (file: File, maxDim: number, onReady: (dataUrl: string) => void) => {
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const maxDim = 600;
         const scale = Math.min(1, maxDim / img.width, maxDim / img.height);
         const canvas = document.createElement('canvas');
         canvas.width = Math.round(img.width * scale);
@@ -87,12 +86,28 @@ export function GoogleSyncModal({
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          setLoginPhotoUrl(canvas.toDataURL('image/jpeg', 0.78));
+          let dataUrl = canvas.toDataURL('image/jpeg', 0.74);
+          if (dataUrl.length > 46000) {
+            dataUrl = canvas.toDataURL('image/jpeg', 0.52);
+          }
+          onReady(dataUrl);
         }
       };
       img.src = String(reader.result);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    compressImageToDataUrl(file, 600, (url) => setLoginPhotoUrl(url));
+  };
+
+  const handleBackgroundPhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    compressImageToDataUrl(file, 850, (url) => setBackgroundPhotoUrl(url));
   };
 
   const buildPayload = (): Partial<SyncSettings> => ({
@@ -105,6 +120,7 @@ export function GoogleSyncModal({
     notifyEmail2: notifyEmail2.trim(),
     whatsappWebhookUrl: whatsappWebhookUrl.trim(),
     loginPhotoUrl: loginPhotoUrl.trim(),
+    backgroundPhotoUrl: backgroundPhotoUrl.trim(),
   });
 
   const handleSave = async () => {
@@ -453,6 +469,58 @@ export function GoogleSyncModal({
                 className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-fuchsia-300 bg-white text-xs text-slate-900"
               />
             </div>
+          </div>
+
+          {/* Workspace Background Photo Upload */}
+          <div className="rounded-xl bg-sky-50/80 border border-sky-200 p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sky-950 font-bold text-sm">
+                <ImagePlus className="w-4 h-4 text-sky-600" />
+                <span>App Background Photo (Workspace Wallpaper)</span>
+              </div>
+              {backgroundPhotoUrl && (
+                <button
+                  type="button"
+                  onClick={() => setBackgroundPhotoUrl('')}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:text-rose-900 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Remove Background</span>
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-200 hover:bg-sky-300 border border-sky-300 text-sky-950 text-xs font-bold cursor-pointer">
+                <ImagePlus className="w-4 h-4" />
+                <span>Upload Background Photo</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleBackgroundPhotoUpload}
+                  className="hidden"
+                />
+              </label>
+              <input
+                type="text"
+                value={backgroundPhotoUrl.startsWith('data:') ? 'Uploaded background ready (click Save Settings)' : backgroundPhotoUrl}
+                onChange={(e) => setBackgroundPhotoUrl(e.target.value)}
+                placeholder="Or paste Background Image URL..."
+                className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-sky-300 bg-white text-xs text-slate-900"
+              />
+            </div>
+            {backgroundPhotoUrl && (
+              <div className="flex items-center gap-3 pt-1">
+                <img
+                  src={backgroundPhotoUrl}
+                  alt="Background preview"
+                  referrerPolicy="no-referrer"
+                  className="w-20 h-12 rounded-lg object-cover border border-sky-300 bg-white"
+                />
+                <span className="text-[11px] text-sky-900 font-medium">
+                  Soft watermark mode me app ke peeche dikhega — Save Settings dabana na bhoolein.
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Setup Guide + Copy Script */}
