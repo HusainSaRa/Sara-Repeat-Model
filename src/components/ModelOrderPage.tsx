@@ -388,7 +388,7 @@ export function ModelOrderPage({
       )}
 
       {/* Order Header Controls: Shop Prefix, Date, Auto Order Number */}
-      <div className="rounded-2xl bg-gradient-to-br from-indigo-50/40 via-white to-sky-50/40 border border-indigo-200/80 p-5 shadow-xs">
+      <div className="rounded-2xl bg-gradient-to-br from-indigo-50/60 via-white/80 to-sky-50/60 backdrop-blur-[2px] border border-indigo-200/80 p-5 shadow-xs">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-indigo-900 mb-1.5">
@@ -465,7 +465,7 @@ export function ModelOrderPage({
       </div>
 
       {/* Current Order Cart Table */}
-      <div className="rounded-2xl bg-white/95 border border-indigo-200/80 shadow-xs overflow-hidden">
+      <div className="rounded-2xl bg-white/80 backdrop-blur-[2px] border border-indigo-200/80 shadow-xs overflow-hidden">
         <div className="px-5 py-4 bg-gradient-to-r from-indigo-50/70 to-violet-50/70 border-b border-indigo-200/80 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <ClipboardList className="w-5 h-5 text-indigo-700" />

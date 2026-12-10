@@ -514,7 +514,7 @@ export function GoogleSyncModal({
                   src={backgroundPhotoUrl}
                   alt="Background preview"
                   referrerPolicy="no-referrer"
-                  className="w-20 h-12 rounded-lg object-cover border border-sky-300 bg-white"
+                  className="w-20 h-12 rounded-lg object-contain border border-sky-300 bg-white p-0.5"
                 />
                 <span className="text-[11px] text-sky-900 font-medium">
                   Soft watermark mode me app ke peeche dikhega — Save Settings dabana na bhoolein.

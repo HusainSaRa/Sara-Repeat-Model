@@ -105,7 +105,7 @@ export function SizePage({ sizes, onRefresh }: SizePageProps) {
       {/* Add / Edit Form */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl bg-gradient-to-br from-rose-50/40 via-white to-white border border-rose-200/80 p-5 shadow-xs space-y-4"
+        className="rounded-2xl bg-gradient-to-br from-rose-50/60 via-white/80 to-white/80 backdrop-blur-[2px] border border-rose-200/80 p-5 shadow-xs space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold text-rose-950">
@@ -220,7 +220,7 @@ export function SizePage({ sizes, onRefresh }: SizePageProps) {
       </form>
 
       {/* Size Sets Table */}
-      <div className="rounded-2xl bg-white/95 border border-rose-200 shadow-sm overflow-hidden">
+      <div className="rounded-2xl bg-white/80 backdrop-blur-[2px] border border-rose-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

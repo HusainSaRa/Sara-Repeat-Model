@@ -99,7 +99,7 @@ export function ShopPage({ shops, onRefresh }: ShopPageProps) {
       {/* Add / Edit Shop Form */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl bg-gradient-to-br from-sky-50/40 via-white to-white border border-sky-200/80 p-5 shadow-xs"
+        className="rounded-2xl bg-gradient-to-br from-sky-50/60 via-white/80 to-white/80 backdrop-blur-[2px] border border-sky-200/80 p-5 shadow-xs"
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-bold text-sky-950">
@@ -173,7 +173,7 @@ export function ShopPage({ shops, onRefresh }: ShopPageProps) {
       </form>
 
       {/* Shops Table */}
-      <div className="rounded-2xl bg-white/95 border border-sky-200 shadow-sm overflow-hidden">
+      <div className="rounded-2xl bg-white/80 backdrop-blur-[2px] border border-sky-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

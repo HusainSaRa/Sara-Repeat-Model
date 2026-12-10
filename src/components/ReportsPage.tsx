@@ -251,7 +251,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
       </div>
 
       {/* Filter Bar */}
-      <div className="rounded-2xl bg-gradient-to-br from-teal-50/40 via-white to-white border border-teal-200/80 p-4 shadow-xs flex flex-wrap items-center gap-3">
+      <div className="rounded-2xl bg-gradient-to-br from-teal-50/60 via-white/80 to-white/80 backdrop-blur-[2px] border border-teal-200/80 p-4 shadow-xs flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 text-teal-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -295,7 +295,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
       </div>
 
       {/* Reports Table */}
-      <div className="rounded-2xl bg-white/95 border border-teal-200/80 shadow-xs overflow-hidden">
+      <div className="rounded-2xl bg-white/80 backdrop-blur-[2px] border border-teal-200/80 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

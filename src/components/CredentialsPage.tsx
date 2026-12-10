@@ -103,7 +103,7 @@ export function CredentialsPage({ credentials, shops, onRefresh }: CredentialsPa
       {/* Add / Edit Form Card */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl bg-gradient-to-br from-amber-50/40 via-white to-white border border-amber-200/80 p-5 shadow-xs"
+        className="rounded-2xl bg-gradient-to-br from-amber-50/60 via-white/80 to-white/80 backdrop-blur-[2px] border border-amber-200/80 p-5 shadow-xs"
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-bold text-amber-950">
@@ -204,7 +204,7 @@ export function CredentialsPage({ credentials, shops, onRefresh }: CredentialsPa
       </form>
 
       {/* Credentials Table */}
-      <div className="rounded-2xl bg-white/95 border border-amber-200 shadow-sm overflow-hidden">
+      <div className="rounded-2xl bg-white/80 backdrop-blur-[2px] border border-amber-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>

@@ -395,14 +395,18 @@ export default function App() {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 relative">
         {(db.settings.backgroundPhotoUrl || cachedBgPhoto) && (
-          <img
-            src={db.settings.backgroundPhotoUrl || cachedBgPhoto}
-            alt=""
+          <div
             aria-hidden="true"
-            referrerPolicy="no-referrer"
-            onError={() => setCachedBgPhoto('')}
-            className="fixed inset-0 lg:left-64 w-full lg:w-[calc(100%-16rem)] h-full object-cover pointer-events-none select-none z-0 opacity-25"
-          />
+            className="fixed inset-0 lg:left-64 flex items-center justify-center p-6 pointer-events-none select-none z-0 overflow-hidden"
+          >
+            <img
+              src={db.settings.backgroundPhotoUrl || cachedBgPhoto}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={() => setCachedBgPhoto('')}
+              className="max-w-[85%] max-h-[82vh] w-auto h-auto object-contain rounded-2xl opacity-55"
+            />
+          </div>
         )}
         {/* Top Bar Contract (3-Zone Header) */}
         <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-indigo-200 px-4 sm:px-8 py-3.5 flex items-center justify-between gap-8">

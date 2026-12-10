@@ -98,16 +98,20 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   return (
     <div className="min-h-screen relative bg-gradient-to-br from-indigo-100 via-violet-100 to-teal-100 flex items-center justify-center p-4 sm:p-8 overflow-hidden">
       {backgroundPhotoUrl && (
-        <img
-          src={backgroundPhotoUrl}
-          alt=""
+        <div
           aria-hidden="true"
-          referrerPolicy="no-referrer"
-          onError={() => setBackgroundPhotoUrl('')}
-          className="fixed inset-0 w-full h-full object-cover pointer-events-none select-none z-0 opacity-25"
-        />
+          className="fixed inset-0 flex items-center justify-center p-6 pointer-events-none select-none z-0 overflow-hidden"
+        >
+          <img
+            src={backgroundPhotoUrl}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setBackgroundPhotoUrl('')}
+            className="max-w-[88%] max-h-[88vh] w-auto h-auto object-contain rounded-2xl opacity-50"
+          />
+        </div>
       )}
-      <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden shadow-xl border border-indigo-200 bg-white/85 backdrop-blur-md">
+      <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden shadow-xl border border-indigo-200 bg-white/80 backdrop-blur-md">
         {/* Left Colorful Pastel Brand Showcase */}
         <div className="lg:col-span-6 p-8 sm:p-10 bg-gradient-to-br from-indigo-200 via-violet-200 to-fuchsia-200 text-indigo-950 flex flex-col justify-between gap-6">
           <div className="flex items-start gap-3.5">
