@@ -76,13 +76,13 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-950 via-violet-900 to-teal-900 flex items-center justify-center p-4 sm:p-8">
-      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden shadow-2xl border border-indigo-400/20 bg-indigo-950/60 backdrop-blur-md">
-        {/* Left Colorful Brand Showcase */}
-        <div className="lg:col-span-6 p-8 sm:p-10 bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-600 text-white flex flex-col justify-between gap-6">
+    <div className="min-h-screen bg-gradient-to-br from-indigo-100 via-violet-100 to-teal-100 flex items-center justify-center p-4 sm:p-8">
+      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden shadow-xl border border-indigo-200 bg-white/85 backdrop-blur-md">
+        {/* Left Colorful Pastel Brand Showcase */}
+        <div className="lg:col-span-6 p-8 sm:p-10 bg-gradient-to-br from-indigo-200 via-violet-200 to-fuchsia-200 text-indigo-950 flex flex-col justify-between gap-6">
           <div className="flex items-start gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center shrink-0 shadow-md">
-              <Layers className="w-6 h-6 text-amber-300" />
+            <div className="w-12 h-12 rounded-2xl bg-white/70 border border-indigo-300/70 flex items-center justify-center shrink-0 shadow-xs">
+              <Layers className="w-6 h-6 text-indigo-700" />
             </div>
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight text-balance">
               Sara Repeat Model Requirements
@@ -139,7 +139,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         </div>
 
         {/* Right Clean Login Form (Default Starter Logins removed) */}
-        <div className="lg:col-span-6 p-8 sm:p-10 bg-gradient-to-b from-slate-50 to-indigo-50 text-slate-900 flex flex-col justify-center">
+        <div className="lg:col-span-6 p-8 sm:p-10 bg-gradient-to-b from-white to-indigo-50/60 text-slate-900 flex flex-col justify-center">
           <div className="mb-6">
             <h2 className="text-2xl font-bold text-indigo-950">Sign in to Workspace</h2>
             <p className="text-sm text-slate-600 mt-1">
@@ -199,7 +199,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 px-5 rounded-xl font-semibold text-white bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 hover:from-indigo-700 hover:to-fuchsia-700 shadow-lg shadow-indigo-500/25 transition-all disabled:opacity-60 cursor-pointer"
+              className="w-full py-3 px-5 rounded-xl font-bold text-indigo-950 bg-gradient-to-r from-indigo-200 via-violet-200 to-fuchsia-200 hover:from-indigo-300 hover:to-fuchsia-300 border border-indigo-300 shadow-sm transition-all disabled:opacity-60 cursor-pointer"
             >
               {loading ? 'Signing in...' : 'Sign In'}
             </button>

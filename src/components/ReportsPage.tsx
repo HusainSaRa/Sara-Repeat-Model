@@ -6,6 +6,7 @@ import {
   Eye,
   FileBarChart2,
   Printer,
+  RefreshCw,
   Search,
   Trash2,
   X,
@@ -21,6 +22,36 @@ interface ReportsPageProps {
 }
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+function formatOrderDate(rawDate: string): string {
+  const s = String(rawDate || '').trim();
+  if (!s) return '-';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const isoMatch = s.match(/^(\d{4}-\d{2}-\d{2})T/);
+  if (isoMatch) return isoMatch[1];
+  const months: Record<string, string> = {
+    jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+    jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+  };
+  const jsDateMatch = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{4})\b/i);
+  if (jsDateMatch) {
+    const mm = months[jsDateMatch[1].toLowerCase()];
+    const dd = jsDateMatch[2].padStart(2, '0');
+    return `${jsDateMatch[3]}-${mm}-${dd}`;
+  }
+  const d = new Date(s);
+  if (!Number.isNaN(d.getTime())) {
+    return d.toLocaleDateString('en-CA');
+  }
+  return s;
+}
+
+function formatOrderTime(createdAt?: number): string {
+  if (!createdAt || Number.isNaN(createdAt)) return '';
+  const d = new Date(createdAt);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+}
 
 function computeDaysLeft(order: Order): { label: string; tone: 'pending' | 'safe' | 'warn' | 'urgent' } {
   if (!order.receivedByAdmin || !order.receivedAt) {
@@ -48,6 +79,16 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'PENDING' | 'RECEIVED'>('ALL');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleManualRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const filteredOrders = useMemo(() => {
     return orders.filter((o) => {
@@ -102,16 +143,19 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
 
   const exportSingleOrderCsv = (order: Order) => {
     const rows: string[][] = [
-      ['Order Number', 'Shop Prefix', 'Date', 'Model Number', 'Colour', 'Size Name', 'Size', 'Qty', 'Item Total', 'Order Qty', 'Admin Received', 'Days Left'],
+      ['Order Number', 'Shop Prefix', 'Date', 'Time', 'Model Number', 'Colour', 'Size Name', 'Size', 'Qty', 'Item Total', 'Order Qty', 'Admin Received', 'Days Left'],
     ];
     const daysInfo = computeDaysLeft(order).label;
+    const cleanDate = formatOrderDate(order.date);
+    const cleanTime = formatOrderTime(order.createdAt);
     for (const item of order.items) {
       for (const sq of item.sizeQtys) {
         if (sq.qty > 0) {
           rows.push([
             order.orderNumber,
             order.shopPrefix,
-            order.date,
+            cleanDate,
+            cleanTime,
             item.modelNumber,
             item.colour,
             item.sizeName,
@@ -137,13 +181,14 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
 
   const exportAllCsv = () => {
     const rows: string[][] = [
-      ['Order Number', 'Shop Prefix', 'Date', 'Models', 'Order Qty', 'Admin Received', 'Days Left'],
+      ['Order Number', 'Shop Prefix', 'Date', 'Time', 'Models', 'Order Qty', 'Admin Received', 'Days Left'],
     ];
     for (const order of filteredOrders) {
       rows.push([
         order.orderNumber,
         order.shopPrefix,
-        order.date,
+        formatOrderDate(order.date),
+        formatOrderTime(order.createdAt),
         order.items.map((i) => `${i.modelNumber}(${i.colour}:${i.totalQty})`).join('; '),
         String(order.orderQty),
         order.receivedByAdmin ? 'YES' : 'NO',
@@ -155,22 +200,22 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `sara_repeat_orders_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `sara_repeat_orders_${new Date().toLocaleDateString('en-CA')}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   return (
     <div className="space-y-6">
-      {/* Vibrant Teal-Emerald Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-teal-600 via-emerald-600 to-cyan-600 p-6 text-white shadow-lg shadow-teal-500/20 flex flex-wrap items-center justify-between gap-4">
+      {/* Soft Pastel Teal-Emerald Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-teal-200 via-emerald-200 to-cyan-200 p-6 text-teal-950 border border-teal-300/70 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center">
-            <FileBarChart2 className="w-6 h-6 text-white" />
+          <div className="w-11 h-11 rounded-xl bg-white/70 border border-teal-300/60 flex items-center justify-center">
+            <FileBarChart2 className="w-6 h-6 text-teal-800" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Repeat Model Reports</h1>
-            <p className="text-sm text-teal-50">
+            <h1 className="text-2xl font-bold tracking-tight text-teal-950">Repeat Model Reports</h1>
+            <p className="text-sm text-teal-800">
               {isAdmin
                 ? 'Admin View: Inspect, Export, Mark Received (auto-deletes 7 days after received), or Delete orders.'
                 : 'Store View: View and export live repeat model order reports.'}
@@ -178,15 +223,24 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="bg-white/20 rounded-xl px-4 py-2 text-sm font-semibold tabular-nums">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="bg-white/70 border border-teal-300/70 rounded-xl px-4 py-2 text-sm font-semibold tabular-nums text-teal-950">
             Orders: {filteredOrders.length} &middot; Total Qty: {totalUnits}
           </div>
           <button
             type="button"
+            onClick={() => void handleManualRefresh()}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/80 hover:bg-white border border-teal-300 text-teal-950 font-bold text-xs shadow-xs disabled:opacity-60 cursor-pointer whitespace-nowrap"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            <span>{refreshing ? 'Syncing...' : 'Sync Now'}</span>
+          </button>
+          <button
+            type="button"
             onClick={exportAllCsv}
             disabled={filteredOrders.length === 0}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow-sm disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-200 hover:bg-amber-300 border border-amber-300 text-amber-950 font-bold text-xs shadow-xs disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-4 h-4" />
             <span>Export All CSV</span>
@@ -195,7 +249,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
       </div>
 
       {/* Filter Bar */}
-      <div className="rounded-2xl bg-gradient-to-br from-teal-50 via-emerald-50/60 to-white border border-teal-200 p-4 shadow-sm flex flex-wrap items-center gap-3">
+      <div className="rounded-2xl bg-gradient-to-br from-teal-50/40 via-white to-white border border-teal-200/80 p-4 shadow-xs flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 text-teal-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -203,14 +257,14 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search Order Number or Model Number..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl border border-teal-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+            className="w-full pl-10 pr-4 py-2 rounded-xl border border-teal-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-400"
           />
         </div>
 
         <select
           value={filterShop}
           onChange={(e) => setFilterShop(e.target.value)}
-          className="px-3.5 py-2 rounded-xl border border-teal-300 bg-white text-sm font-semibold text-teal-950 focus:outline-none focus:ring-2 focus:ring-teal-500"
+          className="px-3.5 py-2 rounded-xl border border-teal-200 bg-white text-sm font-semibold text-teal-950 focus:outline-none focus:ring-2 focus:ring-teal-400"
         >
           <option value="ALL">All Shops</option>
           {shops.map((s) => (
@@ -220,7 +274,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
           ))}
         </select>
 
-        <div className="flex items-center gap-1 p-1 bg-teal-100/80 rounded-xl">
+        <div className="flex items-center gap-1 p-1 bg-teal-50 border border-teal-200/80 rounded-xl">
           {(['ALL', 'PENDING', 'RECEIVED'] as const).map((st) => (
             <button
               key={st}
@@ -228,8 +282,8 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
               onClick={() => setFilterStatus(st)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 filterStatus === st
-                  ? 'bg-teal-700 text-white shadow-sm'
-                  : 'text-teal-900 hover:bg-teal-200/70'
+                  ? 'bg-teal-200 text-teal-950 shadow-xs'
+                  : 'text-teal-800 hover:bg-teal-100/70'
               }`}
             >
               {st === 'ALL' ? 'All' : st === 'PENDING' ? 'Pending' : 'Received'}
@@ -239,14 +293,14 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
       </div>
 
       {/* Reports Table */}
-      <div className="rounded-2xl bg-white/95 border border-teal-200 shadow-sm overflow-hidden">
+      <div className="rounded-2xl bg-white/95 border border-teal-200/80 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-gradient-to-r from-teal-100 to-emerald-100 text-teal-950 text-xs font-bold uppercase tracking-wider border-b border-teal-200">
+              <tr className="bg-gradient-to-r from-teal-50/80 to-emerald-50/80 text-teal-950 text-xs font-bold uppercase tracking-wider border-b border-teal-200/80">
                 <th className="py-3.5 px-4">Order Number</th>
                 <th className="py-3.5 px-4">Shop Prefix</th>
-                <th className="py-3.5 px-4">Date</th>
+                <th className="py-3.5 px-4">Date &amp; Time</th>
                 <th className="py-3.5 px-4 text-right">Order Qty</th>
                 <th className="py-3.5 px-4">Admin Received</th>
                 <th className="py-3.5 px-4">Days Left</th>
@@ -263,16 +317,21 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
               ) : (
                 filteredOrders.map((order) => {
                   const days = computeDaysLeft(order);
+                  const cleanDate = formatOrderDate(order.date);
+                  const cleanTime = formatOrderTime(order.createdAt);
                   return (
-                    <tr key={order.id} className="hover:bg-teal-50/70 transition-colors">
+                    <tr key={order.id} className="hover:bg-teal-50/50 transition-colors">
                       <td className="py-3.5 px-4 font-mono font-bold text-indigo-950">
                         {order.orderNumber}
                       </td>
                       <td className="py-3.5 px-4 font-mono font-bold text-teal-800">
                         {order.shopPrefix}
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-slate-700 tabular-nums">
-                        {order.date}
+                      <td className="py-3.5 px-4 font-mono tabular-nums">
+                        <div className="font-semibold text-slate-800">{cleanDate}</div>
+                        {cleanTime && (
+                          <div className="text-[11px] text-slate-500">{cleanTime}</div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 tabular-nums">
                         {order.orderQty}
@@ -371,20 +430,21 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
 
       {/* VIEW ORDER DETAILS MODAL */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 bg-indigo-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-teal-300 overflow-hidden my-6">
-            <div className="px-6 py-4 bg-gradient-to-r from-teal-700 via-emerald-700 to-indigo-700 text-white flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-indigo-900/35 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-teal-200 overflow-hidden my-6">
+            <div className="px-6 py-4 bg-gradient-to-r from-teal-200 via-emerald-200 to-indigo-200 text-teal-950 border-b border-teal-300 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-lg font-mono">{selectedOrder.orderNumber}</h3>
-                <p className="text-xs text-teal-100">
-                  Shop: {selectedOrder.shopPrefix} &middot; Date: {selectedOrder.date} &middot; Total Qty: {selectedOrder.orderQty} &middot; {computeDaysLeft(selectedOrder).label}
+                <p className="text-xs text-teal-900">
+                  Shop: {selectedOrder.shopPrefix} &middot; Date: {formatOrderDate(selectedOrder.date)}
+                  {formatOrderTime(selectedOrder.createdAt) ? ` (${formatOrderTime(selectedOrder.createdAt)})` : ''} &middot; Total Qty: {selectedOrder.orderQty} &middot; {computeDaysLeft(selectedOrder).label}
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/80 hover:bg-white border border-teal-300 text-teal-950 text-xs font-bold cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print</span>
@@ -392,7 +452,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                 <button
                   type="button"
                   onClick={() => exportSingleOrderCsv(selectedOrder)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 hover:bg-amber-300 text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-200 hover:bg-amber-300 border border-amber-300 text-amber-950 text-xs font-bold cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Export</span>
@@ -400,7 +460,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}
-                  className="p-1.5 rounded-lg hover:bg-white/20 cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-white/60 text-teal-950 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>

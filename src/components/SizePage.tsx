@@ -84,20 +84,20 @@ export function SizePage({ sizes, onRefresh }: SizePageProps) {
 
   return (
     <div className="space-y-6">
-      {/* Vibrant Rose-Magenta Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-rose-600 via-pink-600 to-fuchsia-600 p-6 text-white shadow-lg shadow-rose-500/20 flex flex-wrap items-center justify-between gap-4">
+      {/* Soft Pastel Rose-Magenta Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-rose-200 via-pink-200 to-fuchsia-200 p-6 text-rose-950 border border-rose-300/70 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center">
-            <Ruler className="w-6 h-6 text-white" />
+          <div className="w-11 h-11 rounded-xl bg-white/70 border border-rose-300/60 flex items-center justify-center">
+            <Ruler className="w-6 h-6 text-rose-800" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Size Master &amp; Auto-Sort Rows</h1>
-            <p className="text-sm text-rose-100">
+            <h1 className="text-2xl font-bold tracking-tight text-rose-950">Size Master &amp; Auto-Sort Rows</h1>
+            <p className="text-sm text-rose-900">
               Save size sets (S to 3XL, 1 to 5, 54 to 60). Selecting a Size Name in Model Order loads all sizes sorted row-by-row.
             </p>
           </div>
         </div>
-        <div className="bg-white/20 rounded-xl px-4 py-2 text-sm font-semibold tabular-nums">
+        <div className="bg-white/70 border border-rose-300/70 rounded-xl px-4 py-2 text-sm font-semibold tabular-nums text-rose-950">
           Size Sets: {sizes.length}
         </div>
       </div>
@@ -105,7 +105,7 @@ export function SizePage({ sizes, onRefresh }: SizePageProps) {
       {/* Add / Edit Form */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl bg-gradient-to-br from-rose-50 via-pink-50/70 to-white border border-rose-200 p-5 shadow-sm space-y-4"
+        className="rounded-2xl bg-gradient-to-br from-rose-50/40 via-white to-white border border-rose-200/80 p-5 shadow-xs space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold text-rose-950">
@@ -196,7 +196,7 @@ export function SizePage({ sizes, onRefresh }: SizePageProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-rose-600 to-fuchsia-600 hover:from-rose-700 hover:to-fuchsia-700 shadow-md transition-all cursor-pointer whitespace-nowrap"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-rose-950 bg-gradient-to-r from-rose-200 to-fuchsia-200 hover:from-rose-300 hover:to-fuchsia-300 border border-rose-300 shadow-xs transition-all cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>{editingId ? 'Update' : 'Save Size'}</span>
@@ -224,7 +224,7 @@ export function SizePage({ sizes, onRefresh }: SizePageProps) {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-gradient-to-r from-rose-100 to-pink-100 text-rose-950 text-xs font-bold uppercase tracking-wider border-b border-rose-200">
+              <tr className="bg-gradient-to-r from-rose-50/80 to-pink-50/80 text-rose-950 text-xs font-bold uppercase tracking-wider border-b border-rose-200/80">
                 <th className="py-3.5 px-4">S.No</th>
                 <th className="py-3.5 px-4">Size Name</th>
                 <th className="py-3.5 px-4">Sorted Sizes (Row Order)</th>

@@ -78,20 +78,20 @@ export function ShopPage({ shops, onRefresh }: ShopPageProps) {
 
   return (
     <div className="space-y-6">
-      {/* Vibrant Sky-Cobalt Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 p-6 text-white shadow-lg shadow-sky-500/20 flex flex-wrap items-center justify-between gap-4">
+      {/* Soft Pastel Sky-Cobalt Header */}
+      <div className="rounded-2xl bg-gradient-to-r from-sky-200 via-blue-200 to-indigo-200 p-6 text-sky-950 border border-sky-300/70 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center">
-            <Store className="w-6 h-6 text-white" />
+          <div className="w-11 h-11 rounded-xl bg-white/70 border border-sky-300/60 flex items-center justify-center">
+            <Store className="w-6 h-6 text-sky-800" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Shop Master</h1>
-            <p className="text-sm text-sky-100">
+            <h1 className="text-2xl font-bold tracking-tight text-sky-950">Shop Master</h1>
+            <p className="text-sm text-sky-900">
               Add or remove stores and configure shop prefixes for automatic order numbering.
             </p>
           </div>
         </div>
-        <div className="bg-white/20 rounded-xl px-4 py-2 text-sm font-semibold tabular-nums">
+        <div className="bg-white/70 border border-sky-300/70 rounded-xl px-4 py-2 text-sm font-semibold tabular-nums text-sky-950">
           Total Shops: {shops.length}
         </div>
       </div>
@@ -99,7 +99,7 @@ export function ShopPage({ shops, onRefresh }: ShopPageProps) {
       {/* Add / Edit Shop Form */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl bg-gradient-to-br from-sky-50 via-blue-50/70 to-white border border-sky-200 p-5 shadow-sm"
+        className="rounded-2xl bg-gradient-to-br from-sky-50/40 via-white to-white border border-sky-200/80 p-5 shadow-xs"
       >
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-bold text-sky-950">
@@ -164,7 +164,7 @@ export function ShopPage({ shops, onRefresh }: ShopPageProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 shadow-md transition-all cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-sky-950 bg-gradient-to-r from-sky-200 to-blue-200 hover:from-sky-300 hover:to-blue-300 border border-sky-300 shadow-xs transition-all cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-4 h-4" />
             <span>{editingId ? 'Update Shop' : 'Add Shop'}</span>
@@ -177,7 +177,7 @@ export function ShopPage({ shops, onRefresh }: ShopPageProps) {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-gradient-to-r from-sky-100 to-blue-100 text-sky-950 text-xs font-bold uppercase tracking-wider border-b border-sky-200">
+              <tr className="bg-gradient-to-r from-sky-50/80 to-blue-50/80 text-sky-950 text-xs font-bold uppercase tracking-wider border-b border-sky-200/80">
                 <th className="py-3.5 px-4">S.No</th>
                 <th className="py-3.5 px-4">Shop Name</th>
                 <th className="py-3.5 px-4">Shop Prefix</th>

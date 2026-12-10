@@ -339,6 +339,40 @@ async function syncToGoogleSheet(db: AppDatabase, reason: string): Promise<{ ok:
   }
 }
 
+function normalizeSheetDate(raw: unknown): string {
+  const s = String(raw || '').trim();
+  if (!s) return new Date().toLocaleDateString('en-CA');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const isoMatch = s.match(/^(\d{4}-\d{2}-\d{2})T/);
+  if (isoMatch) return isoMatch[1];
+  const monthNames: Record<string, string> = {
+    jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06',
+    jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12',
+  };
+  const jsDateMatch = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{4})\b/i);
+  if (jsDateMatch) {
+    const mm = monthNames[jsDateMatch[1].toLowerCase()];
+    const dd = jsDateMatch[2].padStart(2, '0');
+    return `${jsDateMatch[3]}-${mm}-${dd}`;
+  }
+  const parsed = new Date(s);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toLocaleDateString('en-CA');
+  }
+  return s;
+}
+
+function normalizeTimestamp(raw: unknown): number {
+  if (typeof raw === 'number' && !Number.isNaN(raw) && raw > 0) return raw;
+  const num = Number(raw);
+  if (!Number.isNaN(num) && num > 0) return num;
+  if (raw) {
+    const parsed = Date.parse(String(raw));
+    if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+  }
+  return Date.now();
+}
+
 async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolean; message: string }> {
   const url = getEffectiveScriptUrl(db);
   if (!url) {
@@ -371,7 +405,12 @@ async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolean; mess
       }));
     }
     if (Array.isArray(remote.orders)) {
-      db.orders = remote.orders;
+      db.orders = remote.orders.map((o: Order) => ({
+        ...o,
+        date: normalizeSheetDate(o.date),
+        createdAt: normalizeTimestamp(o.createdAt),
+        receivedAt: o.receivedAt ? normalizeTimestamp(o.receivedAt) : null,
+      }));
       cleanupExpiredOrders(db);
     }
     if (remote.settings) {
@@ -405,7 +444,7 @@ async function ensureFreshDb(force = false): Promise<AppDatabase> {
   const url = getEffectiveScriptUrl(db);
   if (url) {
     const age = Date.now() - lastSheetHydrateAt;
-    if (force || lastSheetHydrateAt === 0 || age > 20000) {
+    if (force || lastSheetHydrateAt === 0 || age > 4000) {
       await pullFromGoogleSheet(db);
     }
   }
@@ -631,7 +670,8 @@ app.post(
 app.get(
   '/api/state',
   wrap(async (req, res) => {
-    const db = await ensureFreshDb();
+    const forceFresh = String(req.query.fresh || '') === '1';
+    const db = await ensureFreshDb(forceFresh);
     if (cleanupExpiredOrders(db)) {
       await persistAndSync(db, '7-day auto-cleanup');
     }
@@ -865,7 +905,7 @@ app.post(
       id: `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       orderNumber,
       shopPrefix,
-      date: String(body.date || new Date().toISOString().slice(0, 10)),
+      date: normalizeSheetDate(body.date),
       orderQty,
       items,
       receivedByAdmin: false,

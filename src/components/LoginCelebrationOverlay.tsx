@@ -41,10 +41,10 @@ export function LoginCelebrationOverlay({ user, onComplete }: LoginCelebrationOv
       role="dialog"
       aria-modal="true"
       aria-label="Welcome screen"
-      className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-gradient-to-br from-indigo-950 via-violet-900 to-teal-900 text-white overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-gradient-to-br from-indigo-100 via-violet-100 to-teal-100 text-indigo-950 overflow-y-auto"
     >
       {/* Top-Right Corner Countdown */}
-      <div className="fixed top-5 right-6 z-20 text-sm font-mono font-semibold tabular-nums text-indigo-100">
+      <div className="fixed top-5 right-6 z-20 text-sm font-mono font-semibold tabular-nums text-indigo-700">
         {secondsLeft}s
       </div>
 
@@ -52,13 +52,13 @@ export function LoginCelebrationOverlay({ user, onComplete }: LoginCelebrationOv
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-xl rounded-3xl border border-white/20 bg-white/10 backdrop-blur-xl px-6 py-10 sm:px-10 sm:py-12 text-center shadow-2xl"
+        className="w-full max-w-xl rounded-3xl border border-indigo-200/80 bg-white/80 backdrop-blur-xl px-6 py-10 sm:px-10 sm:py-12 text-center shadow-xl"
       >
         <motion.div
           initial={shouldReduceMotion ? { scale: 1 } : { rotate: 0, scale: 0.88 }}
           animate={shouldReduceMotion ? { scale: 1 } : { rotate: 360, scale: 1 }}
           transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }}
-          className="mx-auto mb-7 w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-white border-4 border-white/40 shadow-xl p-6 flex items-center justify-center overflow-hidden"
+          className="mx-auto mb-7 w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-white border-4 border-indigo-200/70 shadow-lg p-6 flex items-center justify-center overflow-hidden"
         >
           {!imgError ? (
             <img
@@ -73,11 +73,11 @@ export function LoginCelebrationOverlay({ user, onComplete }: LoginCelebrationOv
           )}
         </motion.div>
 
-        <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight text-balance mb-3">
+        <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-indigo-950 leading-tight text-balance mb-3">
           Welcome to Sara Repeat Model Requirements
         </h1>
 
-        <p className="text-xl sm:text-2xl font-bold text-amber-300 tracking-tight">
+        <p className="text-xl sm:text-2xl font-bold text-violet-700 tracking-tight">
           Welcome, {user.userId}!
         </p>
       </motion.div>

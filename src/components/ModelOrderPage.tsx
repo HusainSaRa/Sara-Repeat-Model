@@ -57,7 +57,7 @@ export function ModelOrderPage({
     }
   }, [activeShops, shopPrefix, isStoreAssignedShop, user.shop]);
 
-  const [orderDate, setOrderDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [orderDate, setOrderDate] = useState<string>(() => new Date().toLocaleDateString('en-CA'));
   const [modelInput, setModelInput] = useState('');
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
   const [submittingOrder, setSubmittingOrder] = useState(false);
@@ -294,16 +294,16 @@ export function ModelOrderPage({
 
   return (
     <div className="space-y-6">
-      {/* Vibrant Indigo-Violet Hero Banner */}
-      <div className="rounded-2xl bg-gradient-to-r from-indigo-700 via-violet-700 to-purple-700 p-6 text-white shadow-lg shadow-indigo-500/25 flex flex-wrap items-center justify-between gap-4">
+      {/* Soft Pastel Indigo-Violet Hero Banner */}
+      <div className="rounded-2xl bg-gradient-to-r from-indigo-200 via-violet-200 to-purple-200 p-6 text-indigo-950 border border-indigo-300/70 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center">
-            <ShoppingBag className="w-6 h-6 text-amber-300" />
+          <div className="w-11 h-11 rounded-xl bg-white/70 border border-indigo-300/60 flex items-center justify-center">
+            <ShoppingBag className="w-6 h-6 text-indigo-700" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Model Order Entry</h1>
-            <p className="text-sm text-indigo-100">
-              Select Shop Prefix, type Model Number &amp; press <kbd className="px-1.5 py-0.5 bg-white/20 rounded text-xs font-mono">Tab</kbd> to open the live preview &amp; size matrix.
+            <h1 className="text-2xl font-bold tracking-tight text-indigo-950">Model Order Entry</h1>
+            <p className="text-sm text-indigo-800">
+              Select Shop Prefix, type Model Number &amp; press <kbd className="px-1.5 py-0.5 bg-white/80 border border-indigo-300 rounded text-xs font-mono text-indigo-950">Tab</kbd> to open the live preview &amp; size matrix.
             </p>
           </div>
         </div>
@@ -312,9 +312,9 @@ export function ModelOrderPage({
           <button
             type="button"
             onClick={onOpenSyncModal}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-xs font-semibold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/70 hover:bg-white border border-indigo-300 text-indigo-950 text-xs font-semibold transition-colors cursor-pointer"
           >
-            <Phone className="w-3.5 h-3.5 text-amber-300" />
+            <Phone className="w-3.5 h-3.5 text-indigo-700" />
             <span>
               {configuredPhones.length > 0
                 ? `Notify: ${configuredPhones.join(' , ')}`
@@ -322,8 +322,8 @@ export function ModelOrderPage({
             </span>
           </button>
         ) : configuredPhones.length > 0 ? (
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/15 border border-white/25 text-xs font-semibold">
-            <Phone className="w-3.5 h-3.5 text-amber-300" />
+          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/70 border border-indigo-300 text-indigo-950 text-xs font-semibold">
+            <Phone className="w-3.5 h-3.5 text-indigo-700" />
             <span>Notify: {configuredPhones.join(' , ')}</span>
           </div>
         ) : null}
@@ -331,30 +331,30 @@ export function ModelOrderPage({
 
       {/* Post-Submit Direct Notification Confirmation Panel */}
       {submittedReceipt && (
-        <div className="rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 p-5 text-white shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="rounded-2xl bg-gradient-to-r from-emerald-100 via-teal-100 to-cyan-100 p-5 text-emerald-950 border border-emerald-300 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <CheckCircle2 className="w-6 h-6 text-amber-200 shrink-0 mt-0.5" />
+            <CheckCircle2 className="w-6 h-6 text-emerald-700 shrink-0 mt-0.5" />
             <div>
-              <h3 className="font-bold text-lg">
+              <h3 className="font-bold text-lg text-emerald-950">
                 Order {submittedReceipt.order.orderNumber} Saved &amp; Synced!
               </h3>
-              <p className="text-sm text-emerald-50">
+              <p className="text-sm text-emerald-900">
                 Shop: {submittedReceipt.order.shopPrefix} &middot; Total Qty:{' '}
                 <span className="font-mono font-bold">{submittedReceipt.order.orderQty}</span> &middot; Saved to Reports &amp; Google Sheet.
               </p>
               {submittedReceipt.autoSentTargets.length > 0 ? (
-                <p className="mt-1 text-xs font-bold text-amber-200">
+                <p className="mt-1 text-xs font-bold text-teal-900">
                   Direct Notification Sent Automatically to: {submittedReceipt.autoSentTargets.join(', ')}
                 </p>
               ) : (
-                <p className="mt-1 text-xs text-emerald-100">
+                <p className="mt-1 text-xs text-emerald-800">
                   {submittedReceipt.phones.length > 0
                     ? `Numbers saved (${submittedReceipt.phones.join(', ')}). Direct auto-WhatsApp bhejne ke liye Admin Settings me CallMeBot API Key ya Webhook set karein.`
                     : 'Direct alert ke liye Admin Settings me 2 Mobile Numbers + CallMeBot API Key set karein.'}
                 </p>
               )}
               {submittedReceipt.notifyErrors.length > 0 && (
-                <p className="mt-1 text-xs text-rose-100">
+                <p className="mt-1 text-xs text-rose-700 font-semibold">
                   Alert warning: {submittedReceipt.notifyErrors.join('; ')}
                 </p>
               )}
@@ -365,14 +365,14 @@ export function ModelOrderPage({
             <button
               type="button"
               onClick={onOpenReports}
-              className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-amber-200 hover:bg-amber-300 border border-amber-300 text-amber-950 font-bold text-xs cursor-pointer"
             >
               View in Reports
             </button>
             <button
               type="button"
               onClick={() => setSubmittedReceipt(null)}
-              className="p-2 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+              className="p-2 rounded-xl bg-white/70 hover:bg-white text-emerald-900 border border-emerald-200 cursor-pointer"
               aria-label="Dismiss"
             >
               <X className="w-4 h-4" />
@@ -388,7 +388,7 @@ export function ModelOrderPage({
       )}
 
       {/* Order Header Controls: Shop Prefix, Date, Auto Order Number */}
-      <div className="rounded-2xl bg-gradient-to-br from-indigo-100/80 via-violet-50 to-sky-100/70 border border-indigo-200 p-5 shadow-sm">
+      <div className="rounded-2xl bg-gradient-to-br from-indigo-50/40 via-white to-sky-50/40 border border-indigo-200/80 p-5 shadow-xs">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider text-indigo-900 mb-1.5">
@@ -398,7 +398,7 @@ export function ModelOrderPage({
               value={shopPrefix}
               disabled={isStoreAssignedShop}
               onChange={(e) => setShopPrefix(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-300 bg-white text-sm font-bold text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-indigo-100/70 disabled:cursor-not-allowed"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-white text-sm font-bold text-indigo-950 focus:outline-none focus:ring-2 focus:ring-indigo-400 disabled:bg-indigo-50 disabled:cursor-not-allowed"
             >
               {activeShops.length === 0 ? (
                 <option value={shopPrefix}>{shopPrefix}</option>
@@ -420,7 +420,7 @@ export function ModelOrderPage({
               type="date"
               value={orderDate}
               onChange={(e) => setOrderDate(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-300 bg-white text-sm font-mono font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-white text-sm font-mono font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-400"
             />
           </div>
 
@@ -428,20 +428,20 @@ export function ModelOrderPage({
             <label className="block text-xs font-bold uppercase tracking-wider text-indigo-900 mb-1.5">
               Order Number (Auto Shop-Wise)
             </label>
-            <div className="w-full px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-900 to-violet-900 text-amber-300 font-mono font-bold text-base tracking-wider tabular-nums shadow-inner">
+            <div className="w-full px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-100 to-violet-100 border border-indigo-200 text-indigo-950 font-mono font-bold text-base tracking-wider tabular-nums">
               {nextOrderNumber || 'SELECT SHOP'}
             </div>
           </div>
         </div>
 
         {/* ADD MODEL Field */}
-        <div className="mt-5 pt-5 border-t border-indigo-200">
+        <div className="mt-5 pt-5 border-t border-indigo-200/70">
           <label className="block text-xs font-bold uppercase tracking-wider text-indigo-950 mb-1.5">
             Add Model (Type Model Number &amp; Press Tab)
           </label>
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
-              <PackagePlus className="w-5 h-5 text-indigo-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <PackagePlus className="w-5 h-5 text-indigo-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 ref={addModelInputRef}
                 type="text"
@@ -449,13 +449,13 @@ export function ModelOrderPage({
                 onChange={(e) => setModelInput(e.target.value.toUpperCase())}
                 onKeyDown={handleAddModelKeyDown}
                 placeholder="Type Model Number (e.g. HRT-115TSV) and press Tab..."
-                className="w-full pl-11 pr-4 py-3 rounded-xl border-2 border-indigo-400 bg-white text-base font-mono font-bold text-indigo-950 placeholder:text-slate-400 placeholder:font-sans placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-violet-500"
+                className="w-full pl-11 pr-4 py-3 rounded-xl border-2 border-indigo-300 bg-white text-base font-mono font-bold text-indigo-950 placeholder:text-slate-400 placeholder:font-sans placeholder:font-normal focus:outline-none focus:ring-2 focus:ring-violet-400"
               />
             </div>
             <button
               type="button"
               onClick={() => openModelPopup(modelInput)}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-700 hover:to-fuchsia-700 shadow-md cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-indigo-950 bg-gradient-to-r from-indigo-200 to-fuchsia-200 hover:from-indigo-300 hover:to-fuchsia-300 border border-indigo-300 shadow-xs cursor-pointer whitespace-nowrap"
             >
               <Plus className="w-4 h-4" />
               <span>Open Model Popup</span>
@@ -465,8 +465,8 @@ export function ModelOrderPage({
       </div>
 
       {/* Current Order Cart Table */}
-      <div className="rounded-2xl bg-white/95 border border-indigo-200 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 bg-gradient-to-r from-indigo-100 to-violet-100 border-b border-indigo-200 flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-2xl bg-white/95 border border-indigo-200/80 shadow-xs overflow-hidden">
+        <div className="px-5 py-4 bg-gradient-to-r from-indigo-50/70 to-violet-50/70 border-b border-indigo-200/80 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <ClipboardList className="w-5 h-5 text-indigo-700" />
             <h2 className="font-bold text-indigo-950">
@@ -482,7 +482,7 @@ export function ModelOrderPage({
               type="button"
               disabled={orderItems.length === 0 || submittingOrder}
               onClick={() => void submitFullOrder(orderItems)}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-md disabled:opacity-50 cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold text-emerald-950 bg-gradient-to-r from-emerald-200 to-teal-200 hover:from-emerald-300 hover:to-teal-300 border border-emerald-300 shadow-xs disabled:opacity-50 cursor-pointer whitespace-nowrap"
             >
               <Send className="w-4 h-4" />
               <span>{submittingOrder ? 'Submitting...' : 'Submit Order (F5)'}</span>
@@ -562,22 +562,22 @@ export function ModelOrderPage({
 
       {/* MODEL POPUP MODAL (Matching Attached Photo Layout) */}
       {popupOpen && (
-        <div className="fixed inset-0 z-50 bg-indigo-950/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border-2 border-indigo-400 overflow-hidden my-6">
+        <div className="fixed inset-0 z-50 bg-indigo-900/35 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-indigo-300 overflow-hidden my-6">
             {/* Popup Top Bar */}
-            <div className="px-5 py-3.5 bg-gradient-to-r from-indigo-700 via-violet-700 to-fuchsia-600 text-white flex items-center justify-between">
+            <div className="px-5 py-3.5 bg-gradient-to-r from-indigo-200 via-violet-200 to-fuchsia-200 text-indigo-950 border-b border-indigo-300 flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <span className="font-mono font-bold text-lg tracking-wide bg-white/20 px-3 py-1 rounded-lg">
+                <span className="font-mono font-bold text-lg tracking-wide bg-white/80 px-3 py-1 rounded-lg border border-indigo-200">
                   {popupModel}
                 </span>
-                <span className="text-xs text-indigo-100">
-                  Order: <strong className="font-mono text-amber-200">{nextOrderNumber}</strong>
+                <span className="text-xs text-indigo-900">
+                  Order: <strong className="font-mono text-indigo-950">{nextOrderNumber}</strong>
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setPopupOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-white/20 cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-white/60 text-indigo-900 cursor-pointer"
                 aria-label="Close popup"
               >
                 <X className="w-5 h-5" />
@@ -663,7 +663,7 @@ export function ModelOrderPage({
                     <button
                       type="button"
                       onClick={applyQuickFill}
-                      className="px-2.5 py-1 rounded bg-indigo-600 text-white font-semibold hover:bg-indigo-700 cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-indigo-200 text-indigo-950 font-semibold hover:bg-indigo-300 cursor-pointer"
                     >
                       Apply
                     </button>
@@ -671,8 +671,8 @@ export function ModelOrderPage({
                 </div>
 
                 {/* SIZE | QTY Table Header */}
-                <div className="grid grid-cols-12 bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-xs font-bold uppercase tracking-wider">
-                  <div className="col-span-6 py-2 px-4 text-center border-r border-indigo-400">
+                <div className="grid grid-cols-12 bg-gradient-to-r from-indigo-100 to-violet-100 text-indigo-950 border-b border-indigo-200 text-xs font-bold uppercase tracking-wider">
+                  <div className="col-span-6 py-2 px-4 text-center border-r border-indigo-200">
                     SIZE
                   </div>
                   <div className="col-span-6 py-2 px-4 text-center">QTY</div>
@@ -716,7 +716,7 @@ export function ModelOrderPage({
                 </div>
 
                 {/* TOTAL Row */}
-                <div className="grid grid-cols-12 bg-gradient-to-r from-amber-100 to-orange-100 border-t-2 border-indigo-300 font-bold text-indigo-950 mt-auto">
+                <div className="grid grid-cols-12 bg-gradient-to-r from-amber-50 to-orange-50 border-t-2 border-indigo-200 font-bold text-indigo-950 mt-auto">
                   <div className="col-span-6 py-2.5 px-4 text-center border-r border-indigo-200">
                     TOTAL
                   </div>
@@ -728,11 +728,11 @@ export function ModelOrderPage({
             </div>
 
             {/* Bottom Action Bar: ADD F2 | SUBMIT F5 */}
-            <div className="px-5 py-4 bg-indigo-50 border-t border-indigo-200 grid grid-cols-2 gap-4">
+            <div className="px-5 py-4 bg-indigo-50/70 border-t border-indigo-200 grid grid-cols-2 gap-4">
               <button
                 type="button"
                 onClick={handlePopupAddF2}
-                className="py-3 px-6 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 shadow-md cursor-pointer flex items-center justify-center gap-2"
+                className="py-3 px-6 rounded-xl font-bold text-sm text-indigo-950 bg-gradient-to-r from-indigo-200 to-blue-200 hover:from-indigo-300 hover:to-blue-300 border border-indigo-300 shadow-xs cursor-pointer flex items-center justify-center gap-2"
               >
                 <Plus className="w-4 h-4" />
                 <span>ADD (F2)</span>
@@ -741,7 +741,7 @@ export function ModelOrderPage({
                 type="button"
                 disabled={submittingOrder}
                 onClick={handlePopupSubmitF5}
-                className="py-3 px-6 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-md cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                className="py-3 px-6 rounded-xl font-bold text-sm text-emerald-950 bg-gradient-to-r from-emerald-200 to-teal-200 hover:from-emerald-300 hover:to-teal-300 border border-emerald-300 shadow-xs cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 <Send className="w-4 h-4" />
                 <span>{submittingOrder ? 'SUBMITTING...' : 'SUBMIT (F5)'}</span>

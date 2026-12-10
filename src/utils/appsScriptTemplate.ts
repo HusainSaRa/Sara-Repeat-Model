@@ -132,11 +132,14 @@ function doGet(e) {
           const orderNo = String(r[1] || '');
           const received = String(r[5]).toUpperCase() === 'YES' || r[5] === true;
           const receivedAt = r[6] ? Number(r[6]) : null;
+          const formattedDate = r[3] instanceof Date
+            ? Utilities.formatDate(r[3], ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd')
+            : String(r[3] || '');
           return {
             id: String(r[0] || Utilities.getUuid()),
             orderNumber: orderNo,
             shopPrefix: String(r[2] || ''),
-            date: String(r[3] || ''),
+            date: formattedDate,
             orderQty: Number(r[4] || 0),
             receivedByAdmin: received,
             receivedAt: receivedAt,

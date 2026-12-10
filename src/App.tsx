@@ -77,36 +77,42 @@ export default function App() {
     }
   });
 
-  const fetchState = useCallback(async () => {
-    if (!user) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const res = await fetch(`/api/state?role=${encodeURIComponent(user.role)}`);
-      if (res.ok) {
-        const data = (await res.json()) as AppDatabase;
-        setDb(data);
-        if (typeof data.settings?.loginPhotoUrl === 'string') {
-          setCachedLoginPhoto(data.settings.loginPhotoUrl);
-          try {
-            if (data.settings.loginPhotoUrl) {
-              localStorage.setItem(LOGIN_PHOTO_CACHE_KEY, data.settings.loginPhotoUrl);
-            } else {
-              localStorage.removeItem(LOGIN_PHOTO_CACHE_KEY);
+  const fetchState = useCallback(
+    async (forceFresh = false) => {
+      if (!user) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const freshParam = forceFresh ? '&fresh=1' : '';
+        const res = await fetch(`/api/state?role=${encodeURIComponent(user.role)}${freshParam}`);
+        if (res.ok) {
+          const data = (await res.json()) as AppDatabase;
+          setDb(data);
+          if (typeof data.settings?.loginPhotoUrl === 'string') {
+            setCachedLoginPhoto(data.settings.loginPhotoUrl);
+            try {
+              if (data.settings.loginPhotoUrl) {
+                localStorage.setItem(LOGIN_PHOTO_CACHE_KEY, data.settings.loginPhotoUrl);
+              } else {
+                localStorage.removeItem(LOGIN_PHOTO_CACHE_KEY);
+              }
+            } catch {
+              // ignore storage errors
             }
-          } catch {
-            // ignore storage errors
           }
         }
+      } finally {
+        setLoading(false);
       }
-    } finally {
-      setLoading(false);
-    }
-  }, [user]);
+    },
+    [user]
+  );
+
+  const refreshFreshState = useCallback(() => fetchState(true), [fetchState]);
 
   useEffect(() => {
-    void fetchState();
+    void fetchState(true);
   }, [fetchState]);
 
   // Enforce Store restriction: Store can access Model Order and view Reports only
@@ -116,7 +122,7 @@ export default function App() {
     }
   }, [user, activePage]);
 
-  // Real-time SSE + polling fallback for live multi-PC sync (works on both Node & Vercel)
+  // Real-time SSE + 5s polling + instant tab-focus sync for multi-PC updates
   useEffect(() => {
     if (!user) return;
     const es = new EventSource('/api/events');
@@ -124,7 +130,7 @@ export default function App() {
       try {
         const parsed = JSON.parse(event.data);
         if (parsed.type === 'db_updated' || parsed.type === 'sync_status') {
-          void fetchState();
+          void fetchState(true);
         }
       } catch {
         // ignore heartbeat parse issues
@@ -132,12 +138,21 @@ export default function App() {
     };
     const pollTimer = setInterval(() => {
       if (!document.hidden) {
-        void fetchState();
+        void fetchState(false);
       }
-    }, 15000);
+    }, 5000);
+    const handleFocusSync = () => {
+      if (!document.hidden) {
+        void fetchState(true);
+      }
+    };
+    window.addEventListener('focus', handleFocusSync);
+    document.addEventListener('visibilitychange', handleFocusSync);
     return () => {
       es.close();
       clearInterval(pollTimer);
+      window.removeEventListener('focus', handleFocusSync);
+      document.removeEventListener('visibilitychange', handleFocusSync);
     };
   }, [user, fetchState]);
 
@@ -168,7 +183,7 @@ export default function App() {
       const data = await res.json().catch(() => ({}));
       throw new Error(data.error || 'Failed to save settings');
     }
-    await fetchState();
+    await fetchState(true);
   };
 
   if (!user) {
@@ -188,33 +203,33 @@ export default function App() {
       key: 'order',
       label: 'Model Order',
       icon: ShoppingBag,
-      activeClass: 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-lg shadow-indigo-500/30',
+      activeClass: 'bg-gradient-to-r from-indigo-200 to-violet-200 text-indigo-950 border border-indigo-300/80 shadow-xs',
     },
     {
       key: 'reports',
       label: 'Reports',
       icon: FileBarChart2,
-      activeClass: 'bg-gradient-to-r from-teal-500 to-emerald-500 text-white shadow-lg shadow-teal-500/30',
+      activeClass: 'bg-gradient-to-r from-teal-200 to-emerald-200 text-teal-950 border border-teal-300/80 shadow-xs',
     },
     {
       key: 'credentials',
       label: 'Credentials',
       icon: KeyRound,
-      activeClass: 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/30',
+      activeClass: 'bg-gradient-to-r from-amber-200 to-orange-200 text-amber-950 border border-amber-300/80 shadow-xs',
       adminOnly: true,
     },
     {
       key: 'shop',
       label: 'Shop',
       icon: Store,
-      activeClass: 'bg-gradient-to-r from-sky-500 to-blue-500 text-white shadow-lg shadow-sky-500/30',
+      activeClass: 'bg-gradient-to-r from-sky-200 to-blue-200 text-sky-950 border border-sky-300/80 shadow-xs',
       adminOnly: true,
     },
     {
       key: 'size',
       label: 'Size',
       icon: Ruler,
-      activeClass: 'bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-lg shadow-rose-500/30',
+      activeClass: 'bg-gradient-to-r from-rose-200 to-pink-200 text-rose-950 border border-rose-300/80 shadow-xs',
       adminOnly: true,
     },
   ];
@@ -230,18 +245,18 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex bg-gradient-to-br from-indigo-100/90 via-sky-50 to-teal-100/80 text-slate-900">
-      {/* Desktop Colorful Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-gradient-to-b from-indigo-950 via-violet-950 to-slate-950 text-white shrink-0 border-r border-indigo-800/40">
-        <div className="px-5 py-5 border-b border-white/10 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-md shrink-0">
-            <Layers className="w-5 h-5 text-slate-950" />
+    <div className="min-h-screen flex bg-gradient-to-br from-indigo-50/40 via-white to-teal-50/40 text-slate-900">
+      {/* Desktop Pastel Sidebar */}
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-gradient-to-b from-indigo-100/90 via-violet-50 to-indigo-100/90 text-indigo-950 shrink-0 border-r border-indigo-200/80">
+        <div className="px-5 py-5 border-b border-indigo-200/70 flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-200 to-orange-200 border border-amber-300/80 flex items-center justify-center shadow-xs shrink-0">
+            <Layers className="w-5 h-5 text-amber-900" />
           </div>
           <div className="min-w-0">
-            <div className="font-display font-bold text-sm tracking-tight text-white truncate">
+            <div className="font-display font-bold text-sm tracking-tight text-indigo-950 truncate">
               Sara Repeat Model
             </div>
-            <div className="text-[11px] text-indigo-300 truncate">
+            <div className="text-[11px] font-medium text-indigo-700 truncate">
               {user.role} &middot; {user.shop}
             </div>
           </div>
@@ -259,7 +274,7 @@ export default function App() {
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   active
                     ? item.activeClass
-                    : 'text-indigo-200 hover:bg-white/10 hover:text-white'
+                    : 'text-indigo-800 hover:bg-white/70 hover:text-indigo-950'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -269,21 +284,21 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 border-t border-white/10 space-y-2.5">
+        <div className="p-4 border-t border-indigo-200/70 space-y-2.5">
           {isAdmin && (
             <button
               type="button"
               onClick={() => setSyncModalOpen(true)}
-              className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
+              <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
               <span>Google Sheet Sync</span>
             </button>
           )}
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/30 text-rose-200 transition-colors cursor-pointer whitespace-nowrap"
+            className="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-100 hover:bg-rose-200 border border-rose-300 text-rose-900 transition-colors cursor-pointer whitespace-nowrap"
           >
             <LogOut className="w-4 h-4" />
             <span>Sign Out ({user.userId})</span>
@@ -295,16 +310,16 @@ export default function App() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-indigo-950/60 backdrop-blur-xs"
+            className="fixed inset-0 bg-indigo-900/35 backdrop-blur-xs"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative w-72 max-w-[85vw] bg-gradient-to-b from-indigo-950 via-violet-950 to-slate-950 text-white flex flex-col p-4 z-10">
-            <div className="flex items-center justify-between pb-4 border-b border-white/10">
-              <span className="font-display font-bold text-base">Sara Repeat Model</span>
+          <div className="relative w-72 max-w-[85vw] bg-gradient-to-b from-indigo-100 via-violet-50 to-indigo-100 text-indigo-950 flex flex-col p-4 z-10 border-r border-indigo-200">
+            <div className="flex items-center justify-between pb-4 border-b border-indigo-200/80">
+              <span className="font-display font-bold text-base text-indigo-950">Sara Repeat Model</span>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-white/10"
+                className="p-1.5 rounded-lg hover:bg-white/70 text-indigo-900"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -322,7 +337,7 @@ export default function App() {
                       setMobileMenuOpen(false);
                     }}
                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold ${
-                      active ? item.activeClass : 'text-indigo-200 hover:bg-white/10'
+                      active ? item.activeClass : 'text-indigo-800 hover:bg-white/70'
                     }`}
                   >
                     <Icon className="w-4 h-4" />
@@ -331,7 +346,7 @@ export default function App() {
                 );
               })}
             </nav>
-            <div className="pt-3 border-t border-white/10 space-y-2">
+            <div className="pt-3 border-t border-indigo-200/80 space-y-2">
               {isAdmin && (
                 <button
                   type="button"
@@ -339,7 +354,7 @@ export default function App() {
                     setMobileMenuOpen(false);
                     setSyncModalOpen(true);
                   }}
-                  className="w-full py-2.5 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-200"
+                  className="w-full py-2.5 rounded-xl text-xs font-bold bg-emerald-100 border border-emerald-300 text-emerald-900"
                 >
                   Google Sheet Sync
                 </button>
@@ -347,7 +362,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full py-2.5 rounded-xl text-xs font-bold bg-rose-500/20 text-rose-200"
+                className="w-full py-2.5 rounded-xl text-xs font-bold bg-rose-100 border border-rose-300 text-rose-900"
               >
                 Sign Out
               </button>
@@ -387,9 +402,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSyncModalOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-emerald-950 bg-gradient-to-r from-emerald-200 to-teal-200 hover:from-emerald-300 hover:to-teal-300 border border-emerald-300 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
               >
-                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-800" />
                 <span>
                   {db.settings.googleScriptUrl ? 'Sheet Sync Active' : 'Connect Google Sheet'}
                 </span>
@@ -398,9 +413,9 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 shadow-sm cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-rose-950 bg-gradient-to-r from-rose-200 to-pink-200 hover:from-rose-300 hover:to-pink-300 border border-rose-300 shadow-xs cursor-pointer whitespace-nowrap shrink-0"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-3.5 h-3.5 text-rose-800" />
                 <span>Sign Out</span>
               </button>
             )}
@@ -422,7 +437,7 @@ export default function App() {
                   sizes={db.sizes}
                   orders={db.orders}
                   settings={db.settings}
-                  onRefresh={fetchState}
+                  onRefresh={refreshFreshState}
                   onOpenReports={() => setActivePage('reports')}
                   onOpenSyncModal={() => setSyncModalOpen(true)}
                 />
@@ -433,7 +448,7 @@ export default function App() {
                   user={user}
                   orders={db.orders}
                   shops={db.shops}
-                  onRefresh={fetchState}
+                  onRefresh={refreshFreshState}
                 />
               )}
 
@@ -441,16 +456,16 @@ export default function App() {
                 <CredentialsPage
                   credentials={db.credentials}
                   shops={db.shops}
-                  onRefresh={fetchState}
+                  onRefresh={refreshFreshState}
                 />
               )}
 
               {activePage === 'shop' && isAdmin && (
-                <ShopPage shops={db.shops} onRefresh={fetchState} />
+                <ShopPage shops={db.shops} onRefresh={refreshFreshState} />
               )}
 
               {activePage === 'size' && isAdmin && (
-                <SizePage sizes={db.sizes} onRefresh={fetchState} />
+                <SizePage sizes={db.sizes} onRefresh={refreshFreshState} />
               )}
             </>
           )}
@@ -464,7 +479,7 @@ export default function App() {
           onClose={() => setSyncModalOpen(false)}
           settings={db.settings}
           onSaveSettings={handleSaveSettings}
-          onRefreshState={fetchState}
+          onRefreshState={refreshFreshState}
         />
       )}
 
