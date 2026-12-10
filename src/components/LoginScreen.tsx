@@ -2,8 +2,10 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Lock, Layers, User } from 'lucide-react';
 import type { AuthUser } from '../types';
 
+const LOGIN_PHOTO_CACHE_KEY = 'sara_repeat_login_photo_v1';
+
 interface LoginScreenProps {
-  onLoginSuccess: (user: AuthUser) => void;
+  onLoginSuccess: (user: AuthUser, loginPhotoUrl?: string) => void;
 }
 
 export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
@@ -12,14 +14,29 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [loginPhotoUrl, setLoginPhotoUrl] = useState('');
+  const [loginPhotoUrl, setLoginPhotoUrl] = useState(() => {
+    try {
+      return localStorage.getItem(LOGIN_PHOTO_CACHE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
 
   useEffect(() => {
     fetch('/api/public-branding')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data?.loginPhotoUrl) {
+        if (data && typeof data.loginPhotoUrl === 'string') {
           setLoginPhotoUrl(data.loginPhotoUrl);
+          try {
+            if (data.loginPhotoUrl) {
+              localStorage.setItem(LOGIN_PHOTO_CACHE_KEY, data.loginPhotoUrl);
+            } else {
+              localStorage.removeItem(LOGIN_PHOTO_CACHE_KEY);
+            }
+          } catch {
+            // ignore storage quota errors
+          }
         }
       })
       .catch(() => {
@@ -50,7 +67,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         setError(data.error || `Login failed (HTTP ${res.status})`);
         return;
       }
-      onLoginSuccess(data.user);
+      onLoginSuccess(data.user, loginPhotoUrl);
     } catch (err) {
       setError(err instanceof Error ? `Connection error: ${err.message}` : 'Connection error. Please try again.');
     } finally {

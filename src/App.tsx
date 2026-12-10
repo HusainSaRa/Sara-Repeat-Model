@@ -30,6 +30,7 @@ import type { AppDatabase, AuthUser, SyncSettings } from './types';
 type PageKey = 'order' | 'reports' | 'credentials' | 'shop' | 'size';
 
 const AUTH_STORAGE_KEY = 'sara_repeat_auth_user_v1';
+const LOGIN_PHOTO_CACHE_KEY = 'sara_repeat_login_photo_v1';
 
 const EMPTY_DB: AppDatabase = {
   credentials: [],
@@ -68,6 +69,13 @@ export default function App() {
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
+  const [cachedLoginPhoto, setCachedLoginPhoto] = useState(() => {
+    try {
+      return localStorage.getItem(LOGIN_PHOTO_CACHE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
 
   const fetchState = useCallback(async () => {
     if (!user) {
@@ -79,6 +87,18 @@ export default function App() {
       if (res.ok) {
         const data = (await res.json()) as AppDatabase;
         setDb(data);
+        if (typeof data.settings?.loginPhotoUrl === 'string') {
+          setCachedLoginPhoto(data.settings.loginPhotoUrl);
+          try {
+            if (data.settings.loginPhotoUrl) {
+              localStorage.setItem(LOGIN_PHOTO_CACHE_KEY, data.settings.loginPhotoUrl);
+            } else {
+              localStorage.removeItem(LOGIN_PHOTO_CACHE_KEY);
+            }
+          } catch {
+            // ignore storage errors
+          }
+        }
       }
     } finally {
       setLoading(false);
@@ -111,16 +131,21 @@ export default function App() {
       }
     };
     const pollTimer = setInterval(() => {
-      void fetchState();
-    }, 6000);
+      if (!document.hidden) {
+        void fetchState();
+      }
+    }, 15000);
     return () => {
       es.close();
       clearInterval(pollTimer);
     };
   }, [user, fetchState]);
 
-  const handleLoginSuccess = (loggedInUser: AuthUser) => {
+  const handleLoginSuccess = (loggedInUser: AuthUser, photoFromLogin?: string) => {
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(loggedInUser));
+    if (photoFromLogin) {
+      setCachedLoginPhoto(photoFromLogin);
+    }
     setUser(loggedInUser);
     setActivePage('order');
     setShowWelcome(true);
@@ -443,7 +468,7 @@ export default function App() {
         />
       )}
 
-      {/* Full-Screen 5-Second Login Celebration Overlay */}
+      {/* Full-Screen 3-Second Login Welcome Overlay */}
       <AnimatePresence>
         {showWelcome && (
           <LoginCelebrationOverlay

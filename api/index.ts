@@ -305,6 +305,7 @@ async function syncToGoogleSheet(db: AppDatabase, reason: string): Promise<{ ok:
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'syncAll', reason, data: db }),
       redirect: 'follow',
+      signal: AbortSignal.timeout(10000),
     });
 
     const text = await response.text();
@@ -327,6 +328,7 @@ async function syncToGoogleSheet(db: AppDatabase, reason: string): Promise<{ ok:
     db.settings.lastSyncStatus = 'synced';
     db.settings.lastSyncMessage = `Synced (${reason}) at ${new Date().toLocaleTimeString()}`;
     saveDatabase(db);
+    lastSheetHydrateAt = Date.now();
     return { ok: true, message: db.settings.lastSyncMessage };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -403,7 +405,7 @@ async function ensureFreshDb(force = false): Promise<AppDatabase> {
   const url = getEffectiveScriptUrl(db);
   if (url) {
     const age = Date.now() - lastSheetHydrateAt;
-    if (force || lastSheetHydrateAt === 0 || age > 4000) {
+    if (force || lastSheetHydrateAt === 0 || age > 20000) {
       await pullFromGoogleSheet(db);
     }
   }
@@ -665,7 +667,7 @@ app.post(
   '/api/credentials',
   wrap(async (req, res) => {
     const body = (req.body || {}) as Partial<Credential>;
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     const userId = String(body.userId || '').trim();
     const password = String(body.password || '').trim();
     if (!userId || !password) {
@@ -695,7 +697,7 @@ app.put(
   wrap(async (req, res) => {
     const id = String(req.params.id || '');
     const body = (req.body || {}) as Partial<Credential>;
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     const idx = db.credentials.findIndex((c) => c.id === id);
     if (idx === -1) {
       res.status(404).json({ error: 'Credential not found' });
@@ -719,7 +721,7 @@ app.delete(
   '/api/credentials/:id',
   wrap(async (req, res) => {
     const id = String(req.params.id || '');
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     db.credentials = db.credentials.filter((c) => c.id !== id);
     await persistAndSync(db, 'Delete Credential');
     res.json({ ok: true });
@@ -730,7 +732,7 @@ app.post(
   '/api/shops',
   wrap(async (req, res) => {
     const body = (req.body || {}) as Partial<Shop>;
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     const shopName = String(body.shopName || '').trim();
     const shopPrefix = String(body.shopPrefix || '').trim().toUpperCase();
     if (!shopName || !shopPrefix) {
@@ -758,7 +760,7 @@ app.put(
   wrap(async (req, res) => {
     const id = String(req.params.id || '');
     const body = (req.body || {}) as Partial<Shop>;
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     const idx = db.shops.findIndex((s) => s.id === id);
     if (idx === -1) {
       res.status(404).json({ error: 'Shop not found' });
@@ -780,7 +782,7 @@ app.delete(
   '/api/shops/:id',
   wrap(async (req, res) => {
     const id = String(req.params.id || '');
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     db.shops = db.shops.filter((s) => s.id !== id);
     await persistAndSync(db, 'Delete Shop');
     res.json({ ok: true });
@@ -791,7 +793,7 @@ app.post(
   '/api/sizes',
   wrap(async (req, res) => {
     const body = (req.body || {}) as Partial<SizeGroup>;
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     const sizeName = String(body.sizeName || '').trim();
     const sorted = sortSizes(Array.isArray(body.sizes) ? body.sizes : []);
     if (!sizeName || sorted.length === 0) {
@@ -815,7 +817,7 @@ app.put(
   wrap(async (req, res) => {
     const id = String(req.params.id || '');
     const body = (req.body || {}) as Partial<SizeGroup>;
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     const idx = db.sizes.findIndex((s) => s.id === id);
     if (idx === -1) {
       res.status(404).json({ error: 'Size Group not found' });
@@ -837,7 +839,7 @@ app.delete(
   '/api/sizes/:id',
   wrap(async (req, res) => {
     const id = String(req.params.id || '');
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     db.sizes = db.sizes.filter((s) => s.id !== id);
     await persistAndSync(db, 'Delete Size Group');
     res.json({ ok: true });
@@ -848,7 +850,7 @@ app.post(
   '/api/orders',
   wrap(async (req, res) => {
     const body = (req.body || {}) as Partial<Order>;
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     const shopPrefix = String(body.shopPrefix || '').trim().toUpperCase();
     const items = Array.isArray(body.items) ? body.items : [];
     if (!shopPrefix || items.length === 0) {
@@ -873,12 +875,10 @@ app.post(
     };
 
     db.orders.unshift(created);
-    await persistAndSync(db, `Order ${created.orderNumber}`);
-    const notifyResult = await dispatchDirectTextNotification(
-      db,
-      formatOrderNotificationText(created),
-      created
-    );
+    const [, notifyResult] = await Promise.all([
+      persistAndSync(db, `Order ${created.orderNumber}`),
+      dispatchDirectTextNotification(db, formatOrderNotificationText(created), created),
+    ]);
 
     res.json({
       order: created,
@@ -894,7 +894,7 @@ app.patch(
   wrap(async (req, res) => {
     const id = String(req.params.id || '');
     const { received } = (req.body || {}) as { received?: boolean };
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     const idx = db.orders.findIndex((o) => o.id === id);
     if (idx === -1) {
       res.status(404).json({ error: 'Order not found' });
@@ -915,7 +915,7 @@ app.delete(
   '/api/orders/:id',
   wrap(async (req, res) => {
     const id = String(req.params.id || '');
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     db.orders = db.orders.filter((o) => o.id !== id);
     await persistAndSync(db, 'Delete Order');
     res.json({ ok: true });
@@ -926,7 +926,7 @@ app.put(
   '/api/settings',
   wrap(async (req, res) => {
     const body = (req.body || {}) as Partial<AppDatabase['settings']>;
-    const db = await ensureFreshDb(true);
+    const db = await ensureFreshDb(false);
     if (body.googleScriptUrl !== undefined) {
       const nextUrl = String(body.googleScriptUrl).trim();
       if (nextUrl && !/^https:\/\/script\.google\.com\/.+/i.test(nextUrl)) {
