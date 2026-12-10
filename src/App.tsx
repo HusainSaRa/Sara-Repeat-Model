@@ -16,8 +16,10 @@ import {
   Store,
   X,
 } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { CredentialsPage } from './components/CredentialsPage';
 import { GoogleSyncModal } from './components/GoogleSyncModal';
+import { LoginCelebrationOverlay } from './components/LoginCelebrationOverlay';
 import { LoginScreen } from './components/LoginScreen';
 import { ModelOrderPage } from './components/ModelOrderPage';
 import { ReportsPage } from './components/ReportsPage';
@@ -65,6 +67,7 @@ export default function App() {
   const [activePage, setActivePage] = useState<PageKey>('order');
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [showWelcome, setShowWelcome] = useState(false);
 
   const fetchState = useCallback(async () => {
     if (!user) {
@@ -120,10 +123,12 @@ export default function App() {
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(loggedInUser));
     setUser(loggedInUser);
     setActivePage('order');
+    setShowWelcome(true);
   };
 
   const handleLogout = () => {
     localStorage.removeItem(AUTH_STORAGE_KEY);
+    setShowWelcome(false);
     setUser(null);
     setDb(EMPTY_DB);
   };
@@ -437,6 +442,16 @@ export default function App() {
           onRefreshState={fetchState}
         />
       )}
+
+      {/* Full-Screen 5-Second Login Celebration Overlay */}
+      <AnimatePresence>
+        {showWelcome && (
+          <LoginCelebrationOverlay
+            user={user}
+            onComplete={() => setShowWelcome(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
