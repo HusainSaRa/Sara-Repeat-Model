@@ -82,6 +82,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
   const [refreshing, setRefreshing] = useState(false);
 
   const handleManualRefresh = async () => {
+    if (!isAdmin) return;
     setRefreshing(true);
     try {
       await onRefresh();
@@ -230,8 +231,9 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
           <button
             type="button"
             onClick={() => void handleManualRefresh()}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/80 hover:bg-white border border-teal-300 text-teal-950 font-bold text-xs shadow-xs disabled:opacity-60 cursor-pointer whitespace-nowrap"
+            disabled={!isAdmin || refreshing}
+            title={!isAdmin ? 'Sync Now is enabled for Admin only' : 'Sync latest orders'}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/80 hover:bg-white border border-teal-300 text-teal-950 font-bold text-xs shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             <span>{refreshing ? 'Syncing...' : 'Sync Now'}</span>
