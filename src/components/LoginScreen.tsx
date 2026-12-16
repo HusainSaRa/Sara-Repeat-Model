@@ -121,9 +121,9 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             </h1>
           </div>
 
-          {/* Clean Logo / Showcase Photo with Continuous 3D Flip */}
+          {/* Clean Logo / Showcase Photo with Smooth Small-to-Original Size Entrance */}
           <div className="w-full min-h-[240px] max-h-[380px] flex items-center justify-center">
-            <div className="w-full flex items-center justify-center animate-logo-flip">
+            <div className="w-full flex items-center justify-center animate-logo-grow">
               {loginPhotoUrl ? (
                 <img
                   src={loginPhotoUrl}
