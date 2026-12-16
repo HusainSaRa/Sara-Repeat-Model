@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Lock, Layers, User } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
 import type { AuthUser } from '../types';
 
 const LOGIN_PHOTO_CACHE_KEY = 'sara_repeat_login_photo_v1';
@@ -11,7 +10,6 @@ interface LoginScreenProps {
 }
 
 export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
-  const shouldReduceMotion = useReducedMotion();
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -124,16 +122,8 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           </div>
 
           {/* Clean Logo / Showcase Photo with Continuous 3D Flip */}
-          <div className="w-full min-h-[240px] max-h-[380px] flex items-center justify-center [perspective:1000px]">
-            <motion.div
-              animate={shouldReduceMotion ? undefined : { rotateY: [0, 360] }}
-              transition={
-                shouldReduceMotion
-                  ? undefined
-                  : { duration: 4.5, repeat: Infinity, ease: 'linear' }
-              }
-              className="w-full flex items-center justify-center [transform-style:preserve-3d]"
-            >
+          <div className="w-full min-h-[240px] max-h-[380px] flex items-center justify-center">
+            <div className="w-full flex items-center justify-center animate-logo-flip">
               {loginPhotoUrl ? (
                 <img
                   src={loginPhotoUrl}
@@ -178,7 +168,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                   <rect x="55" y="258" width="370" height="4" rx="2" fill="#ffffff" opacity="0.25" />
                 </svg>
               )}
-            </motion.div>
+            </div>
           </div>
         </div>
 

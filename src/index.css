@@ -18,6 +18,24 @@
   }
 }
 
+@keyframes saraLogoFlip {
+  0% {
+    transform: perspective(900px) rotateY(0deg);
+  }
+  50% {
+    transform: perspective(900px) rotateY(180deg);
+  }
+  100% {
+    transform: perspective(900px) rotateY(360deg);
+  }
+}
+
+.animate-logo-flip {
+  animation: saraLogoFlip 4s linear infinite;
+  transform-origin: center center;
+  will-change: transform;
+}
+
 /* Custom vibrant scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
