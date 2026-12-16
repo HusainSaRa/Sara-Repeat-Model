@@ -209,14 +209,14 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
   return (
     <div className="space-y-6">
       {/* Soft Pastel Teal-Emerald Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-teal-200 via-emerald-200 to-cyan-200 p-6 text-teal-950 border border-teal-300/70 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-2xl bg-gradient-to-r from-teal-100 via-emerald-100 to-cyan-100 p-6 text-teal-900 border border-teal-200/70 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-white/70 border border-teal-300/60 flex items-center justify-center">
-            <FileBarChart2 className="w-6 h-6 text-teal-800" />
+          <div className="w-11 h-11 rounded-xl bg-white/80 border border-teal-200/60 flex items-center justify-center">
+            <FileBarChart2 className="w-6 h-6 text-teal-700" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-teal-950">Repeat Model Reports</h1>
-            <p className="text-sm text-teal-800">
+            <h1 className="text-2xl font-bold tracking-tight text-teal-900">Repeat Model Reports</h1>
+            <p className="text-sm text-teal-700">
               {isAdmin
                 ? 'Admin View: Inspect, Export, Mark Received (auto-deletes 7 days after received), or Delete orders.'
                 : 'Store View: View and export live repeat model order reports.'}
@@ -225,7 +225,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="bg-white/70 border border-teal-300/70 rounded-xl px-4 py-2 text-sm font-semibold tabular-nums text-teal-950">
+          <div className="bg-white/80 border border-teal-200/70 rounded-xl px-4 py-2 text-sm font-semibold tabular-nums text-teal-900">
             Orders: {filteredOrders.length} &middot; Total Qty: {totalUnits}
           </div>
           <button
@@ -233,7 +233,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
             onClick={() => void handleManualRefresh()}
             disabled={!isAdmin || refreshing}
             title={!isAdmin ? 'Sync Now is enabled for Admin only' : 'Sync latest orders'}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/80 hover:bg-white border border-teal-300 text-teal-950 font-bold text-xs shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/85 hover:bg-white border border-teal-200 text-teal-900 font-bold text-xs shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             <span>{refreshing ? 'Syncing...' : 'Sync Now'}</span>
@@ -242,7 +242,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
             type="button"
             onClick={exportAllCsv}
             disabled={filteredOrders.length === 0}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-200 hover:bg-amber-300 border border-amber-300 text-amber-950 font-bold text-xs shadow-xs disabled:opacity-50 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-200 text-amber-900 font-bold text-xs shadow-xs disabled:opacity-50 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-4 h-4" />
             <span>Export All CSV</span>
@@ -251,22 +251,22 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
       </div>
 
       {/* Filter Bar */}
-      <div className="rounded-2xl bg-gradient-to-br from-teal-50/60 via-white/80 to-white/80 backdrop-blur-[2px] border border-teal-200/80 p-4 shadow-xs flex flex-wrap items-center gap-3">
+      <div className="rounded-2xl bg-gradient-to-br from-teal-50/50 via-white/80 to-white/80 backdrop-blur-[2px] border border-teal-200/60 p-4 shadow-xs flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-teal-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-teal-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search Order Number or Model Number..."
-            className="w-full pl-10 pr-4 py-2 rounded-xl border border-teal-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-400"
+            className="w-full pl-10 pr-4 py-2 rounded-xl border border-teal-200 bg-white text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-300"
           />
         </div>
 
         <select
           value={filterShop}
           onChange={(e) => setFilterShop(e.target.value)}
-          className="px-3.5 py-2 rounded-xl border border-teal-200 bg-white text-sm font-semibold text-teal-950 focus:outline-none focus:ring-2 focus:ring-teal-400"
+          className="px-3.5 py-2 rounded-xl border border-teal-200 bg-white text-sm font-semibold text-teal-900 focus:outline-none focus:ring-2 focus:ring-teal-300"
         >
           <option value="ALL">All Shops</option>
           {shops.map((s) => (
@@ -276,7 +276,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
           ))}
         </select>
 
-        <div className="flex items-center gap-1 p-1 bg-teal-50 border border-teal-200/80 rounded-xl">
+        <div className="flex items-center gap-1 p-1 bg-teal-50/70 border border-teal-200/60 rounded-xl">
           {(['ALL', 'PENDING', 'RECEIVED'] as const).map((st) => (
             <button
               key={st}
@@ -284,8 +284,8 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
               onClick={() => setFilterStatus(st)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                 filterStatus === st
-                  ? 'bg-teal-200 text-teal-950 shadow-xs'
-                  : 'text-teal-800 hover:bg-teal-100/70'
+                  ? 'bg-teal-100 text-teal-900 shadow-xs'
+                  : 'text-teal-700 hover:bg-teal-100/50'
               }`}
             >
               {st === 'ALL' ? 'All' : st === 'PENDING' ? 'Pending' : 'Received'}
@@ -295,11 +295,11 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
       </div>
 
       {/* Reports Table */}
-      <div className="rounded-2xl bg-white/80 backdrop-blur-[2px] border border-teal-200/80 shadow-xs overflow-hidden">
+      <div className="rounded-2xl bg-white/80 backdrop-blur-[2px] border border-teal-200/60 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-gradient-to-r from-teal-50/80 to-emerald-50/80 text-teal-950 text-xs font-bold uppercase tracking-wider border-b border-teal-200/80">
+              <tr className="bg-gradient-to-r from-teal-50/70 to-emerald-50/70 text-teal-900 text-xs font-bold uppercase tracking-wider border-b border-teal-200/60">
                 <th className="py-3.5 px-4">Order Number</th>
                 <th className="py-3.5 px-4">Shop Prefix</th>
                 <th className="py-3.5 px-4">Date &amp; Time</th>
@@ -309,7 +309,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                 <th className="py-3.5 px-4 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-teal-100 text-sm">
+            <tbody className="divide-y divide-teal-100/70 text-sm">
               {filteredOrders.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-500">
@@ -322,20 +322,20 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                   const cleanDate = formatOrderDate(order.date);
                   const cleanTime = formatOrderTime(order.createdAt);
                   return (
-                    <tr key={order.id} className="hover:bg-teal-50/50 transition-colors">
-                      <td className="py-3.5 px-4 font-mono font-bold text-indigo-950">
+                    <tr key={order.id} className="hover:bg-teal-50/40 transition-colors">
+                      <td className="py-3.5 px-4 font-mono font-bold text-indigo-900">
                         {order.orderNumber}
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-bold text-teal-800">
+                      <td className="py-3.5 px-4 font-mono font-bold text-teal-700">
                         {order.shopPrefix}
                       </td>
                       <td className="py-3.5 px-4 font-mono tabular-nums">
-                        <div className="font-semibold text-slate-800">{cleanDate}</div>
+                        <div className="font-semibold text-slate-700">{cleanDate}</div>
                         {cleanTime && (
                           <div className="text-[11px] text-slate-500">{cleanTime}</div>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-900 tabular-nums">
+                      <td className="py-3.5 px-4 text-right font-mono font-bold text-slate-800 tabular-nums">
                         {order.orderQty}
                       </td>
                       <td className="py-3.5 px-4">
@@ -346,8 +346,8 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                             onClick={() => void handleToggleReceived(order)}
                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                               order.receivedByAdmin
-                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                                : 'bg-amber-100 text-amber-900 hover:bg-amber-200'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                                : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
                             }`}
                           >
                             {order.receivedByAdmin ? (
@@ -365,7 +365,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                         ) : (
                           <span
                             className={`inline-flex items-center gap-1.5 text-xs font-bold ${
-                              order.receivedByAdmin ? 'text-emerald-700' : 'text-amber-700'
+                              order.receivedByAdmin ? 'text-emerald-600' : 'text-amber-600'
                             }`}
                           >
                             {order.receivedByAdmin ? 'Received' : 'Pending'}
@@ -376,11 +376,11 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                         <span
                           className={
                             days.tone === 'urgent'
-                              ? 'text-rose-700'
+                              ? 'text-rose-600'
                               : days.tone === 'warn'
-                              ? 'text-amber-700'
+                              ? 'text-amber-600'
                               : days.tone === 'safe'
-                              ? 'text-emerald-700'
+                              ? 'text-emerald-600'
                               : 'text-slate-500'
                           }
                         >
@@ -392,7 +392,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                           <button
                             type="button"
                             onClick={() => setSelectedOrder(order)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-100 text-indigo-800 hover:bg-indigo-200 text-xs font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold cursor-pointer"
                             title="View Order Details"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -401,7 +401,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                           <button
                             type="button"
                             onClick={() => exportSingleOrderCsv(order)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-100 text-teal-800 hover:bg-teal-200 text-xs font-bold cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-50 text-teal-700 hover:bg-teal-100 text-xs font-bold cursor-pointer"
                             title="Export CSV"
                           >
                             <Download className="w-3.5 h-3.5" />
@@ -412,7 +412,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                               type="button"
                               disabled={busyId === order.id}
                               onClick={() => void handleDeleteOrder(order)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-100 text-rose-800 hover:bg-rose-200 text-xs font-bold cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold cursor-pointer"
                               title="Delete Order"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -432,12 +432,12 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
 
       {/* VIEW ORDER DETAILS MODAL */}
       {selectedOrder && (
-        <div className="fixed inset-0 z-50 bg-indigo-900/35 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-teal-200 overflow-hidden my-6">
-            <div className="px-6 py-4 bg-gradient-to-r from-teal-200 via-emerald-200 to-indigo-200 text-teal-950 border-b border-teal-300 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-indigo-900/25 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-4xl bg-white rounded-2xl shadow-xl border border-teal-200 overflow-hidden my-6">
+            <div className="px-6 py-4 bg-gradient-to-r from-teal-100 via-emerald-100 to-indigo-100 text-teal-900 border-b border-teal-200 flex items-center justify-between">
               <div>
                 <h3 className="font-bold text-lg font-mono">{selectedOrder.orderNumber}</h3>
-                <p className="text-xs text-teal-900">
+                <p className="text-xs text-teal-800">
                   Shop: {selectedOrder.shopPrefix} &middot; Date: {formatOrderDate(selectedOrder.date)}
                   {formatOrderTime(selectedOrder.createdAt) ? ` (${formatOrderTime(selectedOrder.createdAt)})` : ''} &middot; Total Qty: {selectedOrder.orderQty} &middot; {computeDaysLeft(selectedOrder).label}
                 </p>
@@ -446,7 +446,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/80 hover:bg-white border border-teal-300 text-teal-950 text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/85 hover:bg-white border border-teal-200 text-teal-900 text-xs font-bold cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print</span>
@@ -454,7 +454,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                 <button
                   type="button"
                   onClick={() => exportSingleOrderCsv(selectedOrder)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-200 hover:bg-amber-300 border border-amber-300 text-amber-950 text-xs font-bold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-200 text-amber-900 text-xs font-bold cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Export</span>
@@ -462,7 +462,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                 <button
                   type="button"
                   onClick={() => setSelectedOrder(null)}
-                  className="p-1.5 rounded-lg hover:bg-white/60 text-teal-950 cursor-pointer"
+                  className="p-1.5 rounded-lg hover:bg-white/60 text-teal-900 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>

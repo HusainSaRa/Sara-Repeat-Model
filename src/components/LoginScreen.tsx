@@ -96,7 +96,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   };
 
   return (
-    <div className="min-h-screen relative bg-gradient-to-br from-indigo-100 via-violet-100 to-teal-100 flex items-center justify-center p-4 sm:p-8 overflow-hidden">
+    <div className="min-h-screen relative bg-gradient-to-br from-indigo-50 via-violet-50 to-teal-50 flex items-center justify-center p-4 sm:p-8 overflow-hidden">
       {backgroundPhotoUrl && (
         <div
           aria-hidden="true"
@@ -111,39 +111,37 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           />
         </div>
       )}
-      <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden shadow-xl border border-indigo-200 bg-white/80 backdrop-blur-md">
-        {/* Left Colorful Pastel Brand Showcase */}
-        <div className="lg:col-span-6 p-8 sm:p-10 bg-gradient-to-br from-indigo-200 via-violet-200 to-fuchsia-200 text-indigo-950 flex flex-col justify-between gap-6">
-          <div className="flex items-start gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-white/70 border border-indigo-300/70 flex items-center justify-center shrink-0 shadow-xs">
-              <Layers className="w-6 h-6 text-indigo-700" />
-            </div>
+      <div className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 rounded-2xl overflow-hidden shadow-lg border border-indigo-100 bg-white/80 backdrop-blur-md">
+        {/* Left Soft Pastel Brand Showcase */}
+        <div className="lg:col-span-6 p-8 sm:p-10 bg-gradient-to-br from-indigo-100/90 via-violet-100/85 to-fuchsia-100/85 text-indigo-900 flex flex-col justify-between gap-6">
+          <div className="flex items-start gap-3">
+            <Layers className="w-7 h-7 text-indigo-600 shrink-0 mt-1" />
             <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight text-balance">
               Sara Repeat Model Requirements
             </h1>
           </div>
 
-          {/* Photo Frame (Custom uploaded store photo fits cleanly without cropping) */}
-          <div className="w-full min-h-[240px] max-h-[380px] rounded-2xl overflow-hidden border-2 border-white/30 bg-white/95 shadow-xl p-2 flex items-center justify-center">
+          {/* Clean Logo / Showcase Photo without Square Box */}
+          <div className="w-full min-h-[240px] max-h-[380px] flex items-center justify-center">
             {loginPhotoUrl ? (
               <img
                 src={loginPhotoUrl}
                 alt="Sara Repeat Model Requirements"
                 referrerPolicy="no-referrer"
                 onError={() => setLoginPhotoUrl('')}
-                className="max-w-full max-h-[360px] w-auto h-auto object-contain rounded-xl"
+                className="max-w-full max-h-[360px] w-auto h-auto object-contain"
               />
             ) : (
               <svg
                 viewBox="0 0 480 300"
-                className="w-full h-full"
+                className="w-full h-full rounded-2xl"
                 role="img"
                 aria-label="Fashion showroom apparel display"
               >
                 <defs>
                   <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#1e1b4b" />
-                    <stop offset="50%" stopColor="#4c1d95" />
+                    <stop offset="0%" stopColor="#312e81" />
+                    <stop offset="50%" stopColor="#5b21b6" />
                     <stop offset="100%" stopColor="#0f766e" />
                   </linearGradient>
                   <linearGradient id="rackGlow" x1="0" y1="0" x2="1" y2="0">
@@ -172,57 +170,57 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           </div>
         </div>
 
-        {/* Right Clean Login Form (Default Starter Logins removed) */}
-        <div className="lg:col-span-6 p-8 sm:p-10 bg-gradient-to-b from-white to-indigo-50/60 text-slate-900 flex flex-col justify-center">
+        {/* Right Clean Login Form */}
+        <div className="lg:col-span-6 p-8 sm:p-10 bg-gradient-to-b from-white to-indigo-50/40 text-slate-800 flex flex-col justify-center">
           <div className="mb-6">
-            <h2 className="text-2xl font-bold text-indigo-950">Sign in to Workspace</h2>
-            <p className="text-sm text-slate-600 mt-1">
+            <h2 className="text-2xl font-bold text-indigo-900">Sign in to Workspace</h2>
+            <p className="text-sm text-slate-500 mt-1">
               Enter your assigned User ID and Password to continue.
             </p>
           </div>
 
           {error && (
-            <div className="mb-5 rounded-xl bg-rose-100 border border-rose-300 px-4 py-3 text-sm font-medium text-rose-800">
+            <div className="mb-5 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-medium text-rose-800">
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
-              <label className="block text-sm font-semibold text-indigo-950 mb-1.5">
+              <label className="block text-sm font-semibold text-indigo-900 mb-1.5">
                 User ID
               </label>
               <div className="relative">
-                <User className="w-4 h-4 text-indigo-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <User className="w-4 h-4 text-indigo-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   required
                   value={userId}
                   onChange={(e) => setUserId(e.target.value)}
                   placeholder="Enter User ID"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-indigo-200 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-indigo-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-indigo-300"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-indigo-950 mb-1.5">
+              <label className="block text-sm font-semibold text-indigo-900 mb-1.5">
                 Password
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-indigo-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-indigo-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter Password"
-                  className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-indigo-200 bg-white text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                  className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-indigo-200 bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:border-indigo-300"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-indigo-700 p-1"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-indigo-600 p-1"
                   aria-label="Toggle password visibility"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -233,7 +231,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3 px-5 rounded-xl font-bold text-indigo-950 bg-gradient-to-r from-indigo-200 via-violet-200 to-fuchsia-200 hover:from-indigo-300 hover:to-fuchsia-300 border border-indigo-300 shadow-sm transition-all disabled:opacity-60 cursor-pointer"
+              className="w-full py-3 px-5 rounded-xl font-bold text-indigo-900 bg-gradient-to-r from-indigo-100 via-violet-100 to-fuchsia-100 hover:from-indigo-200 hover:to-fuchsia-200 border border-indigo-200 shadow-xs transition-all disabled:opacity-60 cursor-pointer"
             >
               {loading ? 'Signing in...' : 'Sign In'}
             </button>

@@ -235,21 +235,21 @@ export function GoogleSyncModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-indigo-900/35 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl bg-gradient-to-b from-indigo-50/40 to-white rounded-2xl shadow-2xl border border-indigo-200 overflow-hidden my-6">
-        <div className="px-6 py-4 bg-gradient-to-r from-indigo-200 via-violet-200 to-teal-200 text-indigo-950 border-b border-indigo-300 flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-indigo-900/25 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+      <div className="w-full max-w-3xl bg-gradient-to-b from-indigo-50/30 to-white rounded-2xl shadow-xl border border-indigo-200 overflow-hidden my-6">
+        <div className="px-6 py-4 bg-gradient-to-r from-indigo-100 via-violet-100 to-teal-100 text-indigo-900 border-b border-indigo-200 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <FileSpreadsheet className="w-5 h-5 text-emerald-700" />
+            <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
             <div>
-              <h3 className="font-bold text-lg text-indigo-950">Google Sheet Sync, Direct Alerts &amp; Login Photo</h3>
-              <p className="text-xs text-indigo-800">
+              <h3 className="font-bold text-lg text-indigo-900">Google Sheet Sync, Direct Alerts &amp; Login Photo</h3>
+              <p className="text-xs text-indigo-700">
                 Real-time two-way sync, automatic background WhatsApp/Email alerts &amp; custom Login image
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-white/60 text-indigo-900 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg hover:bg-white/60 text-indigo-800 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -269,8 +269,8 @@ export function GoogleSyncModal({
           )}
 
           {/* Google Apps Script URL */}
-          <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 p-4 space-y-3">
-            <label className="block text-sm font-bold text-indigo-950">
+          <div className="rounded-xl bg-indigo-50/50 border border-indigo-200/70 p-4 space-y-3">
+            <label className="block text-sm font-bold text-indigo-900">
               Google Apps Script Web App URL
             </label>
             <input
@@ -278,14 +278,14 @@ export function GoogleSyncModal({
               value={googleScriptUrl}
               onChange={(e) => setGoogleScriptUrl(e.target.value)}
               placeholder="https://script.google.com/macros/s/AKfycb.../exec"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-300 bg-white text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-white text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-300"
             />
             <div className="flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={handleTest}
                 disabled={busyAction !== null}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300 hover:bg-sky-200 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100 transition-colors cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${busyAction === 'test' ? 'animate-spin' : ''}`} />
                 <span>Test URL</span>
@@ -294,7 +294,7 @@ export function GoogleSyncModal({
                 type="button"
                 onClick={handlePush}
                 disabled={busyAction !== null}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-100 text-emerald-900 border border-emerald-300 hover:bg-emerald-200 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
               >
                 <CloudUpload className="w-3.5 h-3.5" />
                 <span>Push All to Sheet</span>
@@ -303,14 +303,14 @@ export function GoogleSyncModal({
                 type="button"
                 onClick={handlePull}
                 disabled={busyAction !== null}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-violet-100 text-violet-900 border border-violet-300 hover:bg-violet-200 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold bg-violet-50 text-violet-800 border border-violet-200 hover:bg-violet-100 transition-colors cursor-pointer"
               >
                 <DownloadCloud className="w-3.5 h-3.5" />
                 <span>Pull from Sheet</span>
               </button>
             </div>
             {settings.lastSyncMessage && (
-              <p className="text-xs text-indigo-800 font-medium">
+              <p className="text-xs text-indigo-700 font-medium">
                 Last Sync: {settings.lastSyncMessage}
               </p>
             )}
@@ -563,11 +563,11 @@ export function GoogleSyncModal({
           </div>
         </div>
 
-        <div className="px-6 py-4 bg-indigo-50/70 border-t border-indigo-200 flex items-center justify-end gap-3">
+        <div className="px-6 py-4 bg-indigo-50/50 border-t border-indigo-100 flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-700 hover:bg-indigo-100 cursor-pointer"
+            className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 hover:bg-indigo-100/70 cursor-pointer"
           >
             Close
           </button>
@@ -575,7 +575,7 @@ export function GoogleSyncModal({
             type="button"
             onClick={handleSave}
             disabled={busyAction !== null}
-            className="px-5 py-2 rounded-xl text-sm font-bold text-indigo-950 bg-gradient-to-r from-indigo-200 to-violet-200 hover:from-indigo-300 hover:to-violet-300 border border-indigo-300 shadow-xs cursor-pointer"
+            className="px-5 py-2 rounded-xl text-sm font-bold text-indigo-900 bg-gradient-to-r from-indigo-100 to-violet-100 hover:from-indigo-200 hover:to-violet-200 border border-indigo-200 shadow-xs cursor-pointer"
           >
             {busyAction === 'save' ? 'Saving...' : 'Save Settings'}
           </button>
