@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Eye, EyeOff, Lock, Layers, User } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import type { AuthUser } from '../types';
 
 const LOGIN_PHOTO_CACHE_KEY = 'sara_repeat_login_photo_v1';
@@ -10,6 +11,7 @@ interface LoginScreenProps {
 }
 
 export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
+  const shouldReduceMotion = useReducedMotion();
   const [userId, setUserId] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -121,52 +123,62 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             </h1>
           </div>
 
-          {/* Clean Logo / Showcase Photo without Square Box */}
-          <div className="w-full min-h-[240px] max-h-[380px] flex items-center justify-center">
-            {loginPhotoUrl ? (
-              <img
-                src={loginPhotoUrl}
-                alt="Sara Repeat Model Requirements"
-                referrerPolicy="no-referrer"
-                onError={() => setLoginPhotoUrl('')}
-                className="max-w-full max-h-[360px] w-auto h-auto object-contain"
-              />
-            ) : (
-              <svg
-                viewBox="0 0 480 300"
-                className="w-full h-full rounded-2xl"
-                role="img"
-                aria-label="Fashion showroom apparel display"
-              >
-                <defs>
-                  <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#312e81" />
-                    <stop offset="50%" stopColor="#5b21b6" />
-                    <stop offset="100%" stopColor="#0f766e" />
-                  </linearGradient>
-                  <linearGradient id="rackGlow" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stopColor="#fbbf24" />
-                    <stop offset="50%" stopColor="#f472b6" />
-                    <stop offset="100%" stopColor="#38bdf8" />
-                  </linearGradient>
-                </defs>
-                <rect width="480" height="300" fill="url(#bgGrad)" />
-                <circle cx="95" cy="70" r="85" fill="#f472b6" opacity="0.16" />
-                <circle cx="390" cy="220" r="105" fill="#38bdf8" opacity="0.16" />
-                {/* Studio clothing rack */}
-                <rect x="65" y="68" width="350" height="8" rx="4" fill="url(#rackGlow)" />
-                <rect x="85" y="76" width="6" height="185" rx="3" fill="#e2e8f0" opacity="0.5" />
-                <rect x="389" y="76" width="6" height="185" rx="3" fill="#e2e8f0" opacity="0.5" />
-                {/* Garment 1 */}
-                <path d="M135 88 L155 76 L175 88 L190 120 L172 126 L168 112 L168 215 L142 215 L142 112 L138 126 L120 120 Z" fill="#fbbf24" />
-                {/* Garment 2 */}
-                <path d="M215 88 L240 76 L265 88 L280 125 L262 130 L256 114 L264 228 L216 228 L224 114 L218 130 L200 125 Z" fill="#f472b6" />
-                {/* Garment 3 */}
-                <path d="M300 88 L322 76 L344 88 L360 122 L342 128 L336 112 L336 218 L308 218 L308 112 L302 128 L284 122 Z" fill="#38bdf8" />
-                {/* Floor line */}
-                <rect x="55" y="258" width="370" height="4" rx="2" fill="#ffffff" opacity="0.25" />
-              </svg>
-            )}
+          {/* Clean Logo / Showcase Photo with Continuous 3D Flip */}
+          <div className="w-full min-h-[240px] max-h-[380px] flex items-center justify-center [perspective:1000px]">
+            <motion.div
+              animate={shouldReduceMotion ? undefined : { rotateY: [0, 360] }}
+              transition={
+                shouldReduceMotion
+                  ? undefined
+                  : { duration: 4.5, repeat: Infinity, ease: 'linear' }
+              }
+              className="w-full flex items-center justify-center [transform-style:preserve-3d]"
+            >
+              {loginPhotoUrl ? (
+                <img
+                  src={loginPhotoUrl}
+                  alt="Sara Repeat Model Requirements"
+                  referrerPolicy="no-referrer"
+                  onError={() => setLoginPhotoUrl('')}
+                  className="max-w-full max-h-[360px] w-auto h-auto object-contain"
+                />
+              ) : (
+                <svg
+                  viewBox="0 0 480 300"
+                  className="w-full h-full rounded-2xl"
+                  role="img"
+                  aria-label="Fashion showroom apparel display"
+                >
+                  <defs>
+                    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#312e81" />
+                      <stop offset="50%" stopColor="#5b21b6" />
+                      <stop offset="100%" stopColor="#0f766e" />
+                    </linearGradient>
+                    <linearGradient id="rackGlow" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#fbbf24" />
+                      <stop offset="50%" stopColor="#f472b6" />
+                      <stop offset="100%" stopColor="#38bdf8" />
+                    </linearGradient>
+                  </defs>
+                  <rect width="480" height="300" fill="url(#bgGrad)" />
+                  <circle cx="95" cy="70" r="85" fill="#f472b6" opacity="0.16" />
+                  <circle cx="390" cy="220" r="105" fill="#38bdf8" opacity="0.16" />
+                  {/* Studio clothing rack */}
+                  <rect x="65" y="68" width="350" height="8" rx="4" fill="url(#rackGlow)" />
+                  <rect x="85" y="76" width="6" height="185" rx="3" fill="#e2e8f0" opacity="0.5" />
+                  <rect x="389" y="76" width="6" height="185" rx="3" fill="#e2e8f0" opacity="0.5" />
+                  {/* Garment 1 */}
+                  <path d="M135 88 L155 76 L175 88 L190 120 L172 126 L168 112 L168 215 L142 215 L142 112 L138 126 L120 120 Z" fill="#fbbf24" />
+                  {/* Garment 2 */}
+                  <path d="M215 88 L240 76 L265 88 L280 125 L262 130 L256 114 L264 228 L216 228 L224 114 L218 130 L200 125 Z" fill="#f472b6" />
+                  {/* Garment 3 */}
+                  <path d="M300 88 L322 76 L344 88 L360 122 L342 128 L336 112 L336 218 L308 218 L308 112 L302 128 L284 122 Z" fill="#38bdf8" />
+                  {/* Floor line */}
+                  <rect x="55" y="258" width="370" height="4" rx="2" fill="#ffffff" opacity="0.25" />
+                </svg>
+              )}
+            </motion.div>
           </div>
         </div>
 
