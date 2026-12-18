@@ -383,47 +383,112 @@ async function dispatchDirectTextNotification(
   ];
 
   for (const pair of pairs) {
-    if (pair.phone && pair.key) {
-      const cleanPhone = pair.phone.replace(/[^0-9]/g, '');
-      try {
-        const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(cleanPhone)}&text=${encodeURIComponent(summary)}&apikey=${encodeURIComponent(pair.key)}`;
-        const resp = await fetch(url, { signal: AbortSignal.timeout(6000) });
-        if (resp.ok) {
-          autoSentTargets.push(`WhatsApp (${pair.phone})`);
-        } else {
-          errors.push(`CallMeBot ${pair.phone}: HTTP ${resp.status}`);
+    if (!pair.key) continue;
+    const keyVal = pair.key;
+    const cleanPhone = pair.phone ? pair.phone.replace(/[^0-9]/g, '') : '';
+    const phoneWithPlus = cleanPhone ? `+${cleanPhone}` : '';
+
+    try {
+      let url = '';
+      let targetLabel = '';
+
+      if (keyVal.startsWith('@')) {
+        url = `https://api.callmebot.com/text.php?user=${encodeURIComponent(keyVal)}&text=${encodeURIComponent(summary)}`;
+        targetLabel = `Telegram CallMeBot (${keyVal})`;
+      } else if (/^tg:/i.test(keyVal)) {
+        const tgUser = keyVal.slice(3).trim();
+        const normalizedUser = tgUser.startsWith('@') ? tgUser : `@${tgUser}`;
+        url = `https://api.callmebot.com/text.php?user=${encodeURIComponent(normalizedUser)}&text=${encodeURIComponent(summary)}`;
+        targetLabel = `Telegram CallMeBot (${normalizedUser})`;
+      } else if (/^signal:/i.test(keyVal)) {
+        if (!phoneWithPlus) {
+          errors.push('CallMeBot Signal: Mobile Number missing');
+          continue;
         }
-      } catch (err) {
-        errors.push(`CallMeBot ${pair.phone}: ${err instanceof Error ? err.message : 'failed'}`);
+        const sigKey = keyVal.slice(7).trim();
+        url = `https://api.callmebot.com/signal/send.php?phone=${encodeURIComponent(phoneWithPlus)}&apikey=${encodeURIComponent(sigKey)}&text=${encodeURIComponent(summary)}`;
+        targetLabel = `Signal CallMeBot (${pair.phone})`;
+      } else if (/^fb:/i.test(keyVal)) {
+        const fbKey = keyVal.slice(3).trim();
+        url = `https://api.callmebot.com/facebook/send.php?apikey=${encodeURIComponent(fbKey)}&text=${encodeURIComponent(summary)}`;
+        targetLabel = 'Messenger CallMeBot';
+      } else {
+        if (!phoneWithPlus) {
+          errors.push('CallMeBot WhatsApp: Mobile Number missing');
+          continue;
+        }
+        url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(phoneWithPlus)}&text=${encodeURIComponent(summary)}&apikey=${encodeURIComponent(keyVal)}`;
+        targetLabel = `WhatsApp CallMeBot (${pair.phone})`;
       }
+
+      const resp = await fetch(url, { signal: AbortSignal.timeout(6000) });
+      const bodyText = await resp.text();
+      const plain = bodyText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const isCallMeBotError =
+        !resp.ok ||
+        /^\s*error\b|apikey is invalid|not authorized|phone number is not|user not found|bot is full/i.test(
+          plain
+        );
+
+      if (!isCallMeBotError) {
+        autoSentTargets.push(targetLabel);
+      } else {
+        errors.push(`${targetLabel}: ${plain.slice(0, 140) || `HTTP ${resp.status}`}`);
+      }
+    } catch (err) {
+      errors.push(`CallMeBot (${pair.phone || keyVal}): ${err instanceof Error ? err.message : 'failed'}`);
     }
   }
 
   const phones = pairs.map((p) => p.phone).filter((p): p is string => Boolean(p));
   const webhook = db.settings.whatsappWebhookUrl?.trim();
   if (webhook && phones.length > 0) {
-    try {
-      const resp = await fetch(webhook, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phones,
-          orderNumber: order?.orderNumber || 'TEST',
-          shopPrefix: order?.shopPrefix || 'TEST',
-          date: order?.date || new Date().toISOString().slice(0, 10),
-          orderQty: order?.orderQty || 0,
-          message: summary,
-          order: order || null,
-        }),
-        signal: AbortSignal.timeout(6000),
-      });
-      if (resp.ok) {
-        autoSentTargets.push(...phones.map((p) => `Webhook (${p})`));
-      } else {
-        errors.push(`Webhook HTTP ${resp.status}`);
+    if (/green-?api\.com/i.test(webhook)) {
+      for (const phone of phones) {
+        const cleanPhone = phone.replace(/[^0-9]/g, '');
+        try {
+          const resp = await fetch(webhook, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chatId: `${cleanPhone}@c.us`,
+              message: summary,
+            }),
+            signal: AbortSignal.timeout(6000),
+          });
+          if (resp.ok) {
+            autoSentTargets.push(`WhatsApp (${phone})`);
+          } else {
+            errors.push(`Green-API ${phone}: HTTP ${resp.status}`);
+          }
+        } catch (err) {
+          errors.push(`Green-API ${phone}: ${err instanceof Error ? err.message : 'failed'}`);
+        }
       }
-    } catch (err) {
-      errors.push(`Webhook: ${err instanceof Error ? err.message : 'failed'}`);
+    } else {
+      try {
+        const resp = await fetch(webhook, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            phones,
+            orderNumber: order?.orderNumber || 'TEST',
+            shopPrefix: order?.shopPrefix || 'TEST',
+            date: order?.date || new Date().toISOString().slice(0, 10),
+            orderQty: order?.orderQty || 0,
+            message: summary,
+            order: order || null,
+          }),
+          signal: AbortSignal.timeout(6000),
+        });
+        if (resp.ok) {
+          autoSentTargets.push(...phones.map((p) => `Webhook (${p})`));
+        } else {
+          errors.push(`Webhook HTTP ${resp.status}`);
+        }
+      } catch (err) {
+        errors.push(`Webhook: ${err instanceof Error ? err.message : 'failed'}`);
+      }
     }
   }
 

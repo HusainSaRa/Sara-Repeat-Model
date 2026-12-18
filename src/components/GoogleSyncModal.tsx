@@ -334,60 +334,95 @@ export function GoogleSyncModal({
               </button>
             </div>
 
-            <div className="rounded-lg bg-white/80 border border-amber-200 p-3 text-xs text-amber-950">
-              <strong>Free Direct WhatsApp (CallMeBot):</strong> Apne mobile se WhatsApp par{' '}
-              <span className="font-mono font-bold">+34 644 71 98 38</span> ko message bhejein:{' '}
-              <span className="font-mono font-semibold">I allow callmebot to send me messages</span>. Jo{' '}
-              <strong>API Key</strong> mile usse neeche dalein — order save hote hi sidha background me WhatsApp chala jayega (bina WhatsApp khole).
+            <div className="rounded-lg bg-white/90 border border-amber-200 p-3 text-xs text-amber-950 space-y-2">
+              <div>
+                <strong>Option 1 — CallMeBot WhatsApp (100% Safe, No QR Scan):</strong> Apne mobile se WhatsApp par{' '}
+                <span className="font-mono font-bold">+34 623 78 95 80</span> ko save karke bhejein:{' '}
+                <span className="font-mono font-semibold">I allow callmebot to send me messages</span>. Jo{' '}
+                <strong>API Key</strong> mile usse neeche daalein.
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href="https://wa.me/34623789580?text=I%20allow%20callmebot%20to%20send%20me%20messages"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold border border-emerald-300 transition-colors"
+                >
+                  WhatsApp Bot Activate Karein
+                </a>
+                <a
+                  href="https://www.callmebot.com/blog/free-api-whatsapp-messages/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold border border-amber-300 transition-colors"
+                >
+                  Latest CallMeBot Number Check Karein
+                </a>
+              </div>
+              <div className="pt-1 border-t border-amber-200/70 text-amber-900">
+                <strong>Option 2 — CallMeBot Telegram (Zero Wait / Never Full):</strong> Telegram par{' '}
+                <a
+                  href="https://t.me/CallMeBot_txtbot"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono font-bold underline text-sky-700"
+                >
+                  @CallMeBot_txtbot
+                </a>{' '}
+                ko <span className="font-mono font-semibold">/start</span> bhejein, phir neeche{' '}
+                <strong>CallMeBot Key</strong> me apna Telegram <span className="font-mono font-semibold">@username</span>{' '}
+                daal dein. (Signal ke liye <span className="font-mono">+34 603 21 25 97</span> par activate karke{' '}
+                <span className="font-mono">signal:APIKEY</span> daalein.)
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-semibold text-amber-900 mb-1">
-                  Mobile Number 1 (e.g. 919876543210)
+                  Mobile Number 1 (e.g. 971524450923)
                 </label>
                 <input
                   type="tel"
                   value={notifyPhone1}
                   onChange={(e) => setNotifyPhone1(e.target.value)}
-                  placeholder="919876543210"
+                  placeholder="971524450923"
                   className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-amber-900 mb-1">
-                  CallMeBot API Key #1
+                  CallMeBot Key #1 (API Key / @TelegramUser / signal:Key)
                 </label>
                 <input
                   type="text"
                   value={callmebotKey1}
                   onChange={(e) => setCallmebotKey1(e.target.value)}
-                  placeholder="e.g. 1234567"
+                  placeholder="1234567 ya @username"
                   className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-amber-900 mb-1">
-                  Mobile Number 2 (e.g. 919876543211)
+                  Mobile Number 2 (e.g. 971551272001)
                 </label>
                 <input
                   type="tel"
                   value={notifyPhone2}
                   onChange={(e) => setNotifyPhone2(e.target.value)}
-                  placeholder="919876543211"
+                  placeholder="971551272001"
                   className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-amber-900 mb-1">
-                  CallMeBot API Key #2
+                  CallMeBot Key #2 (API Key / @TelegramUser / signal:Key)
                 </label>
                 <input
                   type="text"
                   value={callmebotKey2}
                   onChange={(e) => setCallmebotKey2(e.target.value)}
-                  placeholder="e.g. 7654321"
+                  placeholder="7654321 ya @username2"
                   className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
@@ -420,13 +455,13 @@ export function GoogleSyncModal({
 
             <div>
               <label className="block text-xs font-semibold text-amber-900 mb-1">
-                Optional Custom WhatsApp / SMS Gateway Webhook URL
+                Custom Webhook URL (Make.com / Gmail / Automation)
               </label>
               <input
                 type="url"
                 value={whatsappWebhookUrl}
                 onChange={(e) => setWhatsappWebhookUrl(e.target.value)}
-                placeholder="https://your-sms-or-whatsapp-gateway.example/send"
+                placeholder="https://hook.eu1.make.com/..."
                 className="w-full px-3.5 py-2 rounded-xl border border-amber-300 bg-white text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
               />
             </div>
