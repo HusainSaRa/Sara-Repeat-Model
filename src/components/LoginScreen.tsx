@@ -190,7 +190,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label className="block text-sm font-semibold text-indigo-900 mb-1.5">
-                User ID
+                User ID <span className="font-normal text-indigo-600">(same as Daily Sales)</span>
               </label>
               <div className="relative">
                 <User className="w-4 h-4 text-indigo-400 absolute left-3.5 top-1/2 -translate-y-1/2" />

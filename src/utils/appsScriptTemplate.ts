@@ -224,6 +224,26 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    // Settings-only save: NEVER touch Orders, OrderItems, Credentials, Shops, or Sizes
+    if (payload.action === 'syncSettings' || payload.reason === 'Settings Updated') {
+      const onlySettings = db.settings || {};
+      const onlyPhoto = String(onlySettings.loginPhotoUrl || '');
+      const onlyBgPhoto = String(onlySettings.backgroundPhotoUrl || '');
+      writeSheetRows(ss, SHEETS.SETTINGS, ['Key', 'Value'], [
+        ['notifyEmail1', onlySettings.notifyEmail1 || ''],
+        ['notifyEmail2', onlySettings.notifyEmail2 || ''],
+        ['notifyEmail3', onlySettings.notifyEmail3 || ''],
+        ['notifyEmail4', onlySettings.notifyEmail4 || ''],
+        ['notifyEmail5', onlySettings.notifyEmail5 || ''],
+        ['emailWebhookUrl', onlySettings.emailWebhookUrl || ''],
+        ['loginPhotoUrl', onlyPhoto.length <= 48000 ? onlyPhoto : ''],
+        ['backgroundPhotoUrl', onlyBgPhoto.length <= 48000 ? onlyBgPhoto : ''],
+        ['lastUpdated', new Date().toISOString()]
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, syncedAt: Date.now() }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     const credRows = (db.credentials || []).map((c, i) => [
       c.id, i + 1, c.shop, c.userId, c.password, c.role, c.status
     ]);
@@ -298,7 +318,7 @@ function doPost(e) {
       ['lastUpdated', new Date().toISOString()]
     ]);
 
-    // Automatic rich HTML email alert matching the Order View layout
+    // Automatic clean text email alert matching the exact order summary format
     if (payload.reason && String(payload.reason).indexOf('Order ') === 0) {
       const emails = [
         settings.notifyEmail1,
@@ -310,87 +330,29 @@ function doPost(e) {
       const orderNo = String(payload.reason).replace('Order ', '').trim();
       const matchedOrder = activeOrders.filter(o => o.orderNumber === orderNo)[0];
       if (emails.length > 0 && matchedOrder) {
-        const escHtml = function(val) {
-          return String(val == null ? '' : val)
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;');
-        };
-
         const lines = (matchedOrder.items || []).map(function(item, idx) {
-          const sizes = (item.sizeQtys || []).filter(s => s.qty > 0).map(s => s.size + ':' + s.qty).join(', ');
-          return (idx + 1) + '. ' + item.modelNumber + ' | Colour: ' + item.colour + ' | ' + sizes + ' (Qty: ' + item.totalQty + ')\\n   Photo: ' + (item.imageUrl || '');
-        }).join('\\n\\n');
-        const plainBody = 'New Repeat Model Order Received\\n\\n' +
-          'Order Number: ' + matchedOrder.orderNumber + '\\n' +
-          'Shop Prefix: ' + matchedOrder.shopPrefix + '\\n' +
+          const sizes = (item.sizeQtys || [])
+            .filter(function(s) { return s.qty > 0; })
+            .map(function(s) { return s.size + ':' + s.qty; })
+            .join(', ');
+          return (idx + 1) + '. ' + item.modelNumber + ' | Colour: ' + item.colour + ' | ' + sizes + ' (Total: ' + item.totalQty + ')';
+        }).join('\\n');
+
+        const plainBody =
+          'Sara Repeat Model Order\\n' +
+          'Order No: ' + matchedOrder.orderNumber + '\\n' +
+          'Shop: ' + matchedOrder.shopPrefix + '\\n' +
           'Date: ' + matchedOrder.date + '\\n' +
-          'Total Qty: ' + matchedOrder.orderQty + '\\n\\n' + lines;
-
-        const cardsHtml = (matchedOrder.items || []).map(function(item, idx) {
-          const sizeBoxes = (item.sizeQtys || []).map(function(sq) {
-            return '<div style="display:inline-block;margin:3px;border:1px solid #c7d2fe;background:#eef2ff;border-radius:8px;padding:7px 10px;text-align:center;min-width:52px;vertical-align:top;">' +
-              '<div style="font-size:11px;font-weight:700;color:#312e81;">' + escHtml(sq.size) + '</div>' +
-              '<div style="font-size:15px;font-weight:800;color:#0f172a;font-family:monospace;">' + escHtml(sq.qty) + '</div>' +
-            '</div>';
-          }).join('');
-
-          const imgUrl = escHtml(item.imageUrl || '');
-          return '<table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:16px;border:1px solid #c7d2fe;border-radius:12px;overflow:hidden;background:#ffffff;">' +
-            '<tr>' +
-              '<td width="190" style="width:190px;padding:12px;background:#f8fafc;border-right:1px solid #e0e7ff;text-align:center;vertical-align:middle;">' +
-                (imgUrl
-                  ? '<img src="' + imgUrl + '" alt="' + escHtml(item.modelNumber) + '" style="max-width:170px;max-height:210px;border-radius:8px;display:block;margin:0 auto;" />'
-                  : '<div style="padding:30px 10px;color:#4f46e5;font-weight:700;">' + escHtml(item.modelNumber) + '</div>') +
-              '</td>' +
-              '<td style="padding:16px;vertical-align:top;">' +
-                '<table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e0e7ff;padding-bottom:10px;margin-bottom:10px;">' +
-                  '<tr>' +
-                    '<td style="vertical-align:top;">' +
-                      '<div style="font-size:11px;font-weight:700;color:#4338ca;text-transform:uppercase;">MODEL #' + (idx + 1) + '</div>' +
-                      '<div style="font-size:20px;font-weight:800;color:#1e1b4b;font-family:monospace;">' + escHtml(item.modelNumber) + '</div>' +
-                    '</td>' +
-                    '<td style="text-align:right;vertical-align:top;font-size:12px;color:#475569;">' +
-                      '<div>Colour: <strong style="color:#0f172a;">' + escHtml(item.colour) + '</strong></div>' +
-                      '<div>Size Group: <strong style="color:#1e1b4b;">' + escHtml(item.sizeName) + '</strong></div>' +
-                    '</td>' +
-                  '</tr>' +
-                '</table>' +
-                '<div style="margin-bottom:12px;">' + sizeBoxes + '</div>' +
-                '<table width="100%" cellpadding="0" cellspacing="0" style="border-top:1px solid #e0e7ff;padding-top:10px;">' +
-                  '<tr>' +
-                    '<td style="font-size:13px;font-weight:700;color:#475569;">Model Total Quantity</td>' +
-                    '<td style="text-align:right;font-size:18px;font-weight:800;color:#0f766e;font-family:monospace;">' + escHtml(item.totalQty) + '</td>' +
-                  '</tr>' +
-                '</table>' +
-              '</td>' +
-            '</tr>' +
-          '</table>';
-        }).join('');
-
-        const htmlBody = '<div style="font-family:Arial,sans-serif;background:#eef2ff;padding:20px;">' +
-          '<div style="max-width:760px;margin:0 auto;border-radius:14px;overflow:hidden;border:1px solid #99f6e4;background:#f8fafc;">' +
-            '<div style="background:linear-gradient(90deg,#0f766e,#047857,#4338ca);color:#ffffff;padding:18px 22px;">' +
-              '<div style="font-size:20px;font-weight:800;font-family:monospace;">' + escHtml(matchedOrder.orderNumber) + '</div>' +
-              '<div style="font-size:13px;color:#ccfbf1;margin-top:4px;">' +
-                'Shop: <strong>' + escHtml(matchedOrder.shopPrefix) + '</strong> &middot; ' +
-                'Date: <strong>' + escHtml(matchedOrder.date) + '</strong> &middot; ' +
-                'Total Qty: <strong>' + escHtml(matchedOrder.orderQty) + '</strong>' +
-              '</div>' +
-            '</div>' +
-            '<div style="padding:18px;">' + cardsHtml + '</div>' +
-          '</div>' +
-        '</div>';
+          'Total Qty: ' + matchedOrder.orderQty + '\\n\\n' +
+          lines;
 
         emails.forEach(function(email) {
           try {
-            MailApp.sendEmail({
-              to: String(email).trim(),
-              subject: 'Sara Repeat Order: ' + matchedOrder.orderNumber + ' (' + matchedOrder.shopPrefix + ') - Qty ' + matchedOrder.orderQty,
-              body: plainBody,
-              htmlBody: htmlBody
-            });
+            MailApp.sendEmail(
+              String(email).trim(),
+              'Sara Repeat Model Order: ' + matchedOrder.orderNumber + ' (' + matchedOrder.shopPrefix + ') - Qty ' + matchedOrder.orderQty,
+              plainBody
+            );
           } catch (mailErr) {}
         });
       }

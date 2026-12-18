@@ -186,7 +186,11 @@ export function cleanupExpiredOrders(db: AppDatabase): boolean {
   return db.orders.length !== initialCount;
 }
 
-export async function syncToGoogleSheet(db: AppDatabase, reason: string): Promise<{ ok: boolean; message: string }> {
+export async function syncToGoogleSheet(
+  db: AppDatabase,
+  reason: string,
+  action: 'syncAll' | 'syncSettings' = 'syncAll'
+): Promise<{ ok: boolean; message: string }> {
   const url = getEffectiveScriptUrl(db);
   if (!url) {
     return { ok: false, message: 'Google Script URL not configured' };
@@ -196,7 +200,7 @@ export async function syncToGoogleSheet(db: AppDatabase, reason: string): Promis
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'syncAll', reason, data: db }),
+      body: JSON.stringify({ action, reason, data: db }),
       redirect: 'follow',
       signal: AbortSignal.timeout(10000),
     });
@@ -400,10 +404,14 @@ async function dispatchDirectTextNotification(
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           emails,
+          subject: order
+            ? `Sara Repeat Model Order: ${order.orderNumber} (${order.shopPrefix}) - Qty ${order.orderQty}`
+            : 'Test Notification from Sara Repeat Model Requirements',
           orderNumber: order?.orderNumber || 'TEST',
           shopPrefix: order?.shopPrefix || 'TEST',
           date: order?.date || new Date().toISOString().slice(0, 10),
           orderQty: order?.orderQty || 0,
+          text: summary,
           message: summary,
           order: order || null,
         }),
@@ -837,6 +845,7 @@ export function createApp() {
   app.put('/api/settings', async (req, res) => {
     const body = req.body as Partial<AppDatabase['settings']>;
     const db = await ensureFreshDbForServerless(false);
+    const prevUrl = db.settings.googleScriptUrl;
     if (body.googleScriptUrl !== undefined) {
       const nextUrl = String(body.googleScriptUrl).trim();
       if (nextUrl && !/^https:\/\/script\.google\.com\/.+/i.test(nextUrl)) {
@@ -845,7 +854,14 @@ export function createApp() {
         });
         return;
       }
+      db.settings.googleScriptUrl = nextUrl;
     }
+
+    // If a sheet URL was newly added/changed or never hydrated yet, pull existing sheet rows first
+    if (db.settings.googleScriptUrl && (db.settings.googleScriptUrl !== prevUrl || lastSheetHydrateAt === 0)) {
+      await pullFromGoogleSheet(db);
+    }
+
     db.settings = {
       ...db.settings,
       googleScriptUrl: body.googleScriptUrl !== undefined ? String(body.googleScriptUrl).trim() : db.settings.googleScriptUrl,
@@ -861,7 +877,7 @@ export function createApp() {
     saveDatabase(db);
     broadcastUpdate();
     if (getEffectiveScriptUrl(db)) {
-      await syncToGoogleSheet(db, 'Settings Updated');
+      await syncToGoogleSheet(db, 'Settings Updated', 'syncSettings');
     }
     res.json(db.settings);
   });
@@ -911,6 +927,23 @@ export function createApp() {
 
   app.post('/api/sync/push', async (_req, res) => {
     const db = loadDatabase();
+    const url = getEffectiveScriptUrl(db);
+    if (url && db.orders.length === 0) {
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const checkResp = await fetch(`${url}${sep}action=getAll`, { redirect: 'follow', signal: AbortSignal.timeout(6000) });
+        const checkParsed = JSON.parse(await checkResp.text());
+        if (checkParsed?.ok && Array.isArray(checkParsed.data?.orders) && checkParsed.data.orders.length > 0) {
+          res.status(400).json({
+            ok: false,
+            message: 'Google Sheet already has existing orders. Click "Pull from Sheet" first so your sheet data is not overwritten!',
+          });
+          return;
+        }
+      } catch {
+        // continue if check fails
+      }
+    }
     const result = await syncToGoogleSheet(db, 'Manual Push');
     if (!result.ok) {
       res.status(400).json(result);

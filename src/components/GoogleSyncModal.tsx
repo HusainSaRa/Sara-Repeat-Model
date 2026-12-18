@@ -333,7 +333,7 @@ export function GoogleSyncModal({
 
             <div className="rounded-lg bg-white/90 border border-amber-200 p-3 text-xs text-amber-950">
               <strong>Automatic Order Emails:</strong> Naya order save hote hi neeche diye gaye sabhi{' '}
-              <strong>5 Email IDs</strong> par sidha background me Order summary &amp; model photo email chala jayega
+              <strong>5 Email IDs</strong> par sidha background me clean text format me Order summary email chala jayega
               (Google Apps Script ya Make.com Email Webhook ke zariye).
             </div>
 
