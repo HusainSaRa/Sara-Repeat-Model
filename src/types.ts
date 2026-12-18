@@ -54,13 +54,12 @@ export interface Order {
 
 export interface SyncSettings {
   googleScriptUrl: string;
-  notifyPhone1: string;
-  notifyPhone2: string;
-  callmebotKey1: string;
-  callmebotKey2: string;
   notifyEmail1: string;
   notifyEmail2: string;
-  whatsappWebhookUrl: string;
+  notifyEmail3: string;
+  notifyEmail4: string;
+  notifyEmail5: string;
+  emailWebhookUrl: string;
   loginPhotoUrl: string;
   backgroundPhotoUrl: string;
   lastSyncAt: number | null;

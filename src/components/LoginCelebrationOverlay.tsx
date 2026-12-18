@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import type { AuthUser } from '../types';
 
 interface LoginCelebrationOverlayProps {
@@ -13,7 +13,6 @@ const DURATION_MS = 3000;
 export function LoginCelebrationOverlay({ user, onComplete }: LoginCelebrationOverlayProps) {
   const [secondsLeft, setSecondsLeft] = useState(3);
   const [imgError, setImgError] = useState(false);
-  const shouldReduceMotion = useReducedMotion();
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
 
@@ -54,12 +53,7 @@ export function LoginCelebrationOverlay({ user, onComplete }: LoginCelebrationOv
         transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
         className="w-full max-w-xl rounded-3xl border border-indigo-100 bg-white/85 backdrop-blur-xl px-6 py-10 sm:px-10 sm:py-12 text-center shadow-lg"
       >
-        <motion.div
-          initial={shouldReduceMotion ? { scale: 1 } : { rotate: 0, scale: 0.88 }}
-          animate={shouldReduceMotion ? { scale: 1 } : { rotate: 360, scale: 1 }}
-          transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }}
-          className="mx-auto mb-7 w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-white border-4 border-indigo-100 shadow-md p-6 flex items-center justify-center overflow-hidden"
-        >
+        <div className="mx-auto mb-7 w-48 h-48 sm:w-56 sm:h-56 rounded-full bg-white border-4 border-indigo-100 shadow-md p-6 flex items-center justify-center overflow-hidden">
           {!imgError ? (
             <img
               src={WELCOME_LOGO_SRC}
@@ -71,7 +65,7 @@ export function LoginCelebrationOverlay({ user, onComplete }: LoginCelebrationOv
           ) : (
             <span className="font-display text-4xl font-extrabold text-blue-500">Sara</span>
           )}
-        </motion.div>
+        </div>
 
         <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-indigo-900 leading-tight text-balance mb-3">
           Welcome to Sara Repeat Model Requirements

@@ -78,13 +78,12 @@ export function getSeedData(): AppDatabase {
     orders: [],
     settings: {
       googleScriptUrl: envUrl,
-      notifyPhone1: '',
-      notifyPhone2: '',
-      callmebotKey1: '',
-      callmebotKey2: '',
       notifyEmail1: '',
       notifyEmail2: '',
-      whatsappWebhookUrl: '',
+      notifyEmail3: '',
+      notifyEmail4: '',
+      notifyEmail5: '',
+      emailWebhookUrl: '',
       loginPhotoUrl: '',
       backgroundPhotoUrl: '',
       lastSyncAt: null,
@@ -134,6 +133,10 @@ export function loadDatabase(): AppDatabase {
       settings: {
         ...getSeedData().settings,
         ...(parsed.settings || {}),
+        emailWebhookUrl:
+          parsed.settings?.emailWebhookUrl ||
+          (parsed.settings as unknown as Record<string, string> | undefined)?.whatsappWebhookUrl ||
+          '',
         googleScriptUrl: safeScriptUrl,
       },
     };
@@ -306,11 +309,15 @@ export async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolea
       cleanupExpiredOrders(db);
     }
     if (remote.settings) {
-      db.settings.notifyPhone1 = remote.settings.notifyPhone1 ?? db.settings.notifyPhone1;
-      db.settings.notifyPhone2 = remote.settings.notifyPhone2 ?? db.settings.notifyPhone2;
       db.settings.notifyEmail1 = remote.settings.notifyEmail1 ?? db.settings.notifyEmail1;
       db.settings.notifyEmail2 = remote.settings.notifyEmail2 ?? db.settings.notifyEmail2;
-      db.settings.whatsappWebhookUrl = remote.settings.whatsappWebhookUrl ?? db.settings.whatsappWebhookUrl;
+      db.settings.notifyEmail3 = remote.settings.notifyEmail3 ?? db.settings.notifyEmail3;
+      db.settings.notifyEmail4 = remote.settings.notifyEmail4 ?? db.settings.notifyEmail4;
+      db.settings.notifyEmail5 = remote.settings.notifyEmail5 ?? db.settings.notifyEmail5;
+      db.settings.emailWebhookUrl =
+        remote.settings.emailWebhookUrl ??
+        (remote.settings as unknown as Record<string, string>).whatsappWebhookUrl ??
+        db.settings.emailWebhookUrl;
       if (remote.settings.loginPhotoUrl) {
         db.settings.loginPhotoUrl = remote.settings.loginPhotoUrl;
       }
@@ -377,124 +384,43 @@ async function dispatchDirectTextNotification(
   const autoSentTargets: string[] = [];
   const errors: string[] = [];
 
-  const pairs = [
-    { phone: db.settings.notifyPhone1?.trim(), key: db.settings.callmebotKey1?.trim() },
-    { phone: db.settings.notifyPhone2?.trim(), key: db.settings.callmebotKey2?.trim() },
-  ];
+  const emails = [
+    db.settings.notifyEmail1?.trim(),
+    db.settings.notifyEmail2?.trim(),
+    db.settings.notifyEmail3?.trim(),
+    db.settings.notifyEmail4?.trim(),
+    db.settings.notifyEmail5?.trim(),
+  ].filter((e): e is string => Boolean(e));
 
-  for (const pair of pairs) {
-    if (!pair.key) continue;
-    const keyVal = pair.key;
-    const cleanPhone = pair.phone ? pair.phone.replace(/[^0-9]/g, '') : '';
-    const phoneWithPlus = cleanPhone ? `+${cleanPhone}` : '';
-
+  const webhook = db.settings.emailWebhookUrl?.trim();
+  if (webhook) {
     try {
-      let url = '';
-      let targetLabel = '';
-
-      if (keyVal.startsWith('@')) {
-        url = `https://api.callmebot.com/text.php?user=${encodeURIComponent(keyVal)}&text=${encodeURIComponent(summary)}`;
-        targetLabel = `Telegram CallMeBot (${keyVal})`;
-      } else if (/^tg:/i.test(keyVal)) {
-        const tgUser = keyVal.slice(3).trim();
-        const normalizedUser = tgUser.startsWith('@') ? tgUser : `@${tgUser}`;
-        url = `https://api.callmebot.com/text.php?user=${encodeURIComponent(normalizedUser)}&text=${encodeURIComponent(summary)}`;
-        targetLabel = `Telegram CallMeBot (${normalizedUser})`;
-      } else if (/^signal:/i.test(keyVal)) {
-        if (!phoneWithPlus) {
-          errors.push('CallMeBot Signal: Mobile Number missing');
-          continue;
-        }
-        const sigKey = keyVal.slice(7).trim();
-        url = `https://api.callmebot.com/signal/send.php?phone=${encodeURIComponent(phoneWithPlus)}&apikey=${encodeURIComponent(sigKey)}&text=${encodeURIComponent(summary)}`;
-        targetLabel = `Signal CallMeBot (${pair.phone})`;
-      } else if (/^fb:/i.test(keyVal)) {
-        const fbKey = keyVal.slice(3).trim();
-        url = `https://api.callmebot.com/facebook/send.php?apikey=${encodeURIComponent(fbKey)}&text=${encodeURIComponent(summary)}`;
-        targetLabel = 'Messenger CallMeBot';
-      } else {
-        if (!phoneWithPlus) {
-          errors.push('CallMeBot WhatsApp: Mobile Number missing');
-          continue;
-        }
-        url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(phoneWithPlus)}&text=${encodeURIComponent(summary)}&apikey=${encodeURIComponent(keyVal)}`;
-        targetLabel = `WhatsApp CallMeBot (${pair.phone})`;
-      }
-
-      const resp = await fetch(url, { signal: AbortSignal.timeout(6000) });
-      const bodyText = await resp.text();
-      const plain = bodyText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      const isCallMeBotError =
-        !resp.ok ||
-        /^\s*error\b|apikey is invalid|not authorized|phone number is not|user not found|bot is full/i.test(
-          plain
+      const resp = await fetch(webhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          emails,
+          orderNumber: order?.orderNumber || 'TEST',
+          shopPrefix: order?.shopPrefix || 'TEST',
+          date: order?.date || new Date().toISOString().slice(0, 10),
+          orderQty: order?.orderQty || 0,
+          message: summary,
+          order: order || null,
+        }),
+        signal: AbortSignal.timeout(6000),
+      });
+      if (resp.ok) {
+        autoSentTargets.push(
+          emails.length > 0 ? `Email Webhook (${emails.join(', ')})` : 'Email Webhook'
         );
-
-      if (!isCallMeBotError) {
-        autoSentTargets.push(targetLabel);
       } else {
-        errors.push(`${targetLabel}: ${plain.slice(0, 140) || `HTTP ${resp.status}`}`);
+        errors.push(`Webhook HTTP ${resp.status}`);
       }
     } catch (err) {
-      errors.push(`CallMeBot (${pair.phone || keyVal}): ${err instanceof Error ? err.message : 'failed'}`);
+      errors.push(`Webhook: ${err instanceof Error ? err.message : 'failed'}`);
     }
   }
 
-  const phones = pairs.map((p) => p.phone).filter((p): p is string => Boolean(p));
-  const webhook = db.settings.whatsappWebhookUrl?.trim();
-  if (webhook && phones.length > 0) {
-    if (/green-?api\.com/i.test(webhook)) {
-      for (const phone of phones) {
-        const cleanPhone = phone.replace(/[^0-9]/g, '');
-        try {
-          const resp = await fetch(webhook, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chatId: `${cleanPhone}@c.us`,
-              message: summary,
-            }),
-            signal: AbortSignal.timeout(6000),
-          });
-          if (resp.ok) {
-            autoSentTargets.push(`WhatsApp (${phone})`);
-          } else {
-            errors.push(`Green-API ${phone}: HTTP ${resp.status}`);
-          }
-        } catch (err) {
-          errors.push(`Green-API ${phone}: ${err instanceof Error ? err.message : 'failed'}`);
-        }
-      }
-    } else {
-      try {
-        const resp = await fetch(webhook, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            phones,
-            orderNumber: order?.orderNumber || 'TEST',
-            shopPrefix: order?.shopPrefix || 'TEST',
-            date: order?.date || new Date().toISOString().slice(0, 10),
-            orderQty: order?.orderQty || 0,
-            message: summary,
-            order: order || null,
-          }),
-          signal: AbortSignal.timeout(6000),
-        });
-        if (resp.ok) {
-          autoSentTargets.push(...phones.map((p) => `Webhook (${p})`));
-        } else {
-          errors.push(`Webhook HTTP ${resp.status}`);
-        }
-      } catch (err) {
-        errors.push(`Webhook: ${err instanceof Error ? err.message : 'failed'}`);
-      }
-    }
-  }
-
-  const emails = [db.settings.notifyEmail1?.trim(), db.settings.notifyEmail2?.trim()].filter(
-    (e): e is string => Boolean(e)
-  );
   const scriptUrl = getEffectiveScriptUrl(db);
   if (scriptUrl && emails.length > 0) {
     if (!order) {
@@ -868,7 +794,13 @@ export function createApp() {
 
     res.json({
       order: created,
-      notifyPhones: [db.settings.notifyPhone1, db.settings.notifyPhone2].filter(Boolean),
+      notifyEmails: [
+        db.settings.notifyEmail1,
+        db.settings.notifyEmail2,
+        db.settings.notifyEmail3,
+        db.settings.notifyEmail4,
+        db.settings.notifyEmail5,
+      ].filter(Boolean),
       autoSentTargets: notifyResult.autoSentTargets,
       notifyErrors: notifyResult.errors,
     });
@@ -917,13 +849,12 @@ export function createApp() {
     db.settings = {
       ...db.settings,
       googleScriptUrl: body.googleScriptUrl !== undefined ? String(body.googleScriptUrl).trim() : db.settings.googleScriptUrl,
-      notifyPhone1: body.notifyPhone1 !== undefined ? String(body.notifyPhone1).trim() : db.settings.notifyPhone1,
-      notifyPhone2: body.notifyPhone2 !== undefined ? String(body.notifyPhone2).trim() : db.settings.notifyPhone2,
-      callmebotKey1: body.callmebotKey1 !== undefined ? String(body.callmebotKey1).trim() : db.settings.callmebotKey1,
-      callmebotKey2: body.callmebotKey2 !== undefined ? String(body.callmebotKey2).trim() : db.settings.callmebotKey2,
       notifyEmail1: body.notifyEmail1 !== undefined ? String(body.notifyEmail1).trim() : db.settings.notifyEmail1,
       notifyEmail2: body.notifyEmail2 !== undefined ? String(body.notifyEmail2).trim() : db.settings.notifyEmail2,
-      whatsappWebhookUrl: body.whatsappWebhookUrl !== undefined ? String(body.whatsappWebhookUrl).trim() : db.settings.whatsappWebhookUrl,
+      notifyEmail3: body.notifyEmail3 !== undefined ? String(body.notifyEmail3).trim() : db.settings.notifyEmail3,
+      notifyEmail4: body.notifyEmail4 !== undefined ? String(body.notifyEmail4).trim() : db.settings.notifyEmail4,
+      notifyEmail5: body.notifyEmail5 !== undefined ? String(body.notifyEmail5).trim() : db.settings.notifyEmail5,
+      emailWebhookUrl: body.emailWebhookUrl !== undefined ? String(body.emailWebhookUrl).trim() : db.settings.emailWebhookUrl,
       loginPhotoUrl: body.loginPhotoUrl !== undefined ? String(body.loginPhotoUrl).trim() : db.settings.loginPhotoUrl,
       backgroundPhotoUrl: body.backgroundPhotoUrl !== undefined ? String(body.backgroundPhotoUrl).trim() : db.settings.backgroundPhotoUrl,
     };
@@ -939,14 +870,14 @@ export function createApp() {
     const db = await ensureFreshDbForServerless();
     const result = await dispatchDirectTextNotification(
       db,
-      'Test Notification from Sara Repeat Model Requirements: Direct background alerts are working!'
+      'Test Notification from Sara Repeat Model Requirements: Auto-Email alerts are working!'
     );
     if (result.autoSentTargets.length === 0) {
       res.status(400).json({
         ok: false,
         error:
           result.errors.join('; ') ||
-          'Add Auto-Email IDs + Google Script URL (or CallMeBot API Key / Webhook URL) first.',
+          'Add up to 5 Auto-Email IDs + Google Script URL (or Email Webhook URL) first.',
       });
       return;
     }

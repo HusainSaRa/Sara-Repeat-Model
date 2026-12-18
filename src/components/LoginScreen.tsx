@@ -121,12 +121,9 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             </h1>
           </div>
 
-          {/* Clean Logo / Showcase Photo with Smooth Small-to-Original Size Entrance */}
+          {/* Fixed Static Logo / Showcase Photo */}
           <div className="w-full min-h-[240px] max-h-[380px] flex items-center justify-center">
-            <div
-              key={loginPhotoUrl || 'fallback'}
-              className="w-full flex items-center justify-center animate-logo-grow"
-            >
+            <div className="w-full flex items-center justify-center">
               {loginPhotoUrl ? (
                 <img
                   src={loginPhotoUrl}

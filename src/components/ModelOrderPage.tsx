@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import {
   CheckCircle2,
   ClipboardList,
+  Mail,
   PackagePlus,
-  Phone,
   Plus,
   Send,
   ShoppingBag,
@@ -64,7 +64,7 @@ export function ModelOrderPage({
   const [pageError, setPageError] = useState('');
   const [submittedReceipt, setSubmittedReceipt] = useState<{
     order: Order;
-    phones: string[];
+    emails: string[];
     autoSentTargets: string[];
     notifyErrors: string[];
   } | null>(null);
@@ -232,7 +232,7 @@ export function ModelOrderPage({
         setModelInput('');
         setSubmittedReceipt({
           order: data.order,
-          phones: data.notifyPhones || [],
+          emails: data.notifyEmails || [],
           autoSentTargets: data.autoSentTargets || [],
           notifyErrors: data.notifyErrors || [],
         });
@@ -290,7 +290,13 @@ export function ModelOrderPage({
     setPopupSizeQtys((prev) => prev.map((r) => ({ ...r, qty: val })));
   };
 
-  const configuredPhones = [settings.notifyPhone1, settings.notifyPhone2].filter(Boolean);
+  const configuredEmails = [
+    settings.notifyEmail1,
+    settings.notifyEmail2,
+    settings.notifyEmail3,
+    settings.notifyEmail4,
+    settings.notifyEmail5,
+  ].filter(Boolean);
 
   return (
     <div className="space-y-6">
@@ -312,24 +318,31 @@ export function ModelOrderPage({
           <button
             type="button"
             onClick={onOpenSyncModal}
+            title={configuredEmails.join(', ')}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/80 hover:bg-white border border-indigo-200 text-indigo-900 text-xs font-semibold transition-colors cursor-pointer"
           >
-            <Phone className="w-3.5 h-3.5 text-indigo-600" />
+            <Mail className="w-3.5 h-3.5 text-indigo-600" />
             <span>
-              {configuredPhones.length > 0
-                ? `Notify: ${configuredPhones.join(' , ')}`
-                : 'Set 2 Notification Numbers'}
+              {configuredEmails.length > 0
+                ? `Auto-Email (${configuredEmails.length}/5): ${configuredEmails[0]}${configuredEmails.length > 1 ? ` +${configuredEmails.length - 1}` : ''}`
+                : 'Set 5 Notification Emails'}
             </span>
           </button>
-        ) : configuredPhones.length > 0 ? (
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/80 border border-indigo-200 text-indigo-900 text-xs font-semibold">
-            <Phone className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Notify: {configuredPhones.join(' , ')}</span>
+        ) : configuredEmails.length > 0 ? (
+          <div
+            title={configuredEmails.join(', ')}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/80 border border-indigo-200 text-indigo-900 text-xs font-semibold"
+          >
+            <Mail className="w-3.5 h-3.5 text-indigo-600" />
+            <span>
+              Auto-Email ({configuredEmails.length}/5): {configuredEmails[0]}
+              {configuredEmails.length > 1 ? ` +${configuredEmails.length - 1}` : ''}
+            </span>
           </div>
         ) : null}
       </div>
 
-      {/* Post-Submit Direct Notification Confirmation Panel */}
+      {/* Post-Submit Direct Email Notification Confirmation Panel */}
       {submittedReceipt && (
         <div className="rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-cyan-50 p-5 text-emerald-900 border border-emerald-200 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
@@ -344,13 +357,13 @@ export function ModelOrderPage({
               </p>
               {submittedReceipt.autoSentTargets.length > 0 ? (
                 <p className="mt-1 text-xs font-bold text-teal-800">
-                  Direct Notification Sent Automatically to: {submittedReceipt.autoSentTargets.join(', ')}
+                  Email Notification Sent Automatically to: {submittedReceipt.autoSentTargets.join(', ')}
                 </p>
               ) : (
                 <p className="mt-1 text-xs text-emerald-700">
-                  {submittedReceipt.phones.length > 0
-                    ? `Numbers saved (${submittedReceipt.phones.join(', ')}). Direct auto-WhatsApp bhejne ke liye Admin Settings me CallMeBot API Key ya Webhook set karein.`
-                    : 'Direct alert ke liye Admin Settings me 2 Mobile Numbers + CallMeBot API Key set karein.'}
+                  {submittedReceipt.emails.length > 0
+                    ? `Emails saved (${submittedReceipt.emails.join(', ')}). Auto-Email bhejne ke liye Admin Settings me Google Script URL ya Email Webhook set karein.`
+                    : 'Auto-Email alert ke liye Admin Settings me up to 5 Email IDs set karein.'}
                 </p>
               )}
               {submittedReceipt.notifyErrors.length > 0 && (

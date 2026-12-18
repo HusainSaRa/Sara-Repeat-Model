@@ -7,7 +7,7 @@ import {
   DownloadCloud,
   FileSpreadsheet,
   ImagePlus,
-  Phone,
+  Mail,
   RefreshCw,
   Trash2,
   X,
@@ -31,13 +31,12 @@ export function GoogleSyncModal({
   onRefreshState,
 }: GoogleSyncModalProps) {
   const [googleScriptUrl, setGoogleScriptUrl] = useState(settings.googleScriptUrl || '');
-  const [notifyPhone1, setNotifyPhone1] = useState(settings.notifyPhone1 || '');
-  const [notifyPhone2, setNotifyPhone2] = useState(settings.notifyPhone2 || '');
-  const [callmebotKey1, setCallmebotKey1] = useState(settings.callmebotKey1 || '');
-  const [callmebotKey2, setCallmebotKey2] = useState(settings.callmebotKey2 || '');
   const [notifyEmail1, setNotifyEmail1] = useState(settings.notifyEmail1 || '');
   const [notifyEmail2, setNotifyEmail2] = useState(settings.notifyEmail2 || '');
-  const [whatsappWebhookUrl, setWhatsappWebhookUrl] = useState(settings.whatsappWebhookUrl || '');
+  const [notifyEmail3, setNotifyEmail3] = useState(settings.notifyEmail3 || '');
+  const [notifyEmail4, setNotifyEmail4] = useState(settings.notifyEmail4 || '');
+  const [notifyEmail5, setNotifyEmail5] = useState(settings.notifyEmail5 || '');
+  const [emailWebhookUrl, setEmailWebhookUrl] = useState(settings.emailWebhookUrl || '');
   const [loginPhotoUrl, setLoginPhotoUrl] = useState(settings.loginPhotoUrl || '');
   const [backgroundPhotoUrl, setBackgroundPhotoUrl] = useState(settings.backgroundPhotoUrl || '');
   const [copied, setCopied] = useState(false);
@@ -50,13 +49,12 @@ export function GoogleSyncModal({
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
       setGoogleScriptUrl(settings.googleScriptUrl || '');
-      setNotifyPhone1(settings.notifyPhone1 || '');
-      setNotifyPhone2(settings.notifyPhone2 || '');
-      setCallmebotKey1(settings.callmebotKey1 || '');
-      setCallmebotKey2(settings.callmebotKey2 || '');
       setNotifyEmail1(settings.notifyEmail1 || '');
       setNotifyEmail2(settings.notifyEmail2 || '');
-      setWhatsappWebhookUrl(settings.whatsappWebhookUrl || '');
+      setNotifyEmail3(settings.notifyEmail3 || '');
+      setNotifyEmail4(settings.notifyEmail4 || '');
+      setNotifyEmail5(settings.notifyEmail5 || '');
+      setEmailWebhookUrl(settings.emailWebhookUrl || '');
       setLoginPhotoUrl(settings.loginPhotoUrl || '');
       setBackgroundPhotoUrl(settings.backgroundPhotoUrl || '');
       setFeedback(null);
@@ -112,13 +110,12 @@ export function GoogleSyncModal({
 
   const buildPayload = (): Partial<SyncSettings> => ({
     googleScriptUrl: googleScriptUrl.trim(),
-    notifyPhone1: notifyPhone1.trim(),
-    notifyPhone2: notifyPhone2.trim(),
-    callmebotKey1: callmebotKey1.trim(),
-    callmebotKey2: callmebotKey2.trim(),
     notifyEmail1: notifyEmail1.trim(),
     notifyEmail2: notifyEmail2.trim(),
-    whatsappWebhookUrl: whatsappWebhookUrl.trim(),
+    notifyEmail3: notifyEmail3.trim(),
+    notifyEmail4: notifyEmail4.trim(),
+    notifyEmail5: notifyEmail5.trim(),
+    emailWebhookUrl: emailWebhookUrl.trim(),
     loginPhotoUrl: loginPhotoUrl.trim(),
     backgroundPhotoUrl: backgroundPhotoUrl.trim(),
   });
@@ -241,9 +238,9 @@ export function GoogleSyncModal({
           <div className="flex items-center gap-3">
             <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
             <div>
-              <h3 className="font-bold text-lg text-indigo-900">Google Sheet Sync, Direct Alerts &amp; Login Photo</h3>
+              <h3 className="font-bold text-lg text-indigo-900">Google Sheet Sync, Auto-Email Alerts &amp; Login Photo</h3>
               <p className="text-xs text-indigo-700">
-                Real-time two-way sync, automatic background WhatsApp/Email alerts &amp; custom Login image
+                Real-time two-way sync, automatic background Email alerts (up to 5 IDs) &amp; custom Login image
               </p>
             </div>
           </div>
@@ -316,12 +313,12 @@ export function GoogleSyncModal({
             )}
           </div>
 
-          {/* Direct Background Notifications (No manual WhatsApp popup) */}
+          {/* Direct Background Email Notifications (5 Email IDs) */}
           <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-amber-950 font-bold text-sm">
-                <Phone className="w-4 h-4 text-amber-600" />
-                <span>Direct Background Order Notifications (2 Mobile Numbers)</span>
+                <Mail className="w-4 h-4 text-amber-600" />
+                <span>Direct Background Email Notifications (5 Email IDs)</span>
               </div>
               <button
                 type="button"
@@ -330,106 +327,20 @@ export function GoogleSyncModal({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-200 text-amber-950 border border-amber-300 hover:bg-amber-300 cursor-pointer"
               >
                 <BellRing className="w-3.5 h-3.5" />
-                <span>Test Auto-Notification</span>
+                <span>Test Auto-Email</span>
               </button>
             </div>
 
-            <div className="rounded-lg bg-white/90 border border-amber-200 p-3 text-xs text-amber-950 space-y-2">
-              <div>
-                <strong>Option 1 — CallMeBot WhatsApp (100% Safe, No QR Scan):</strong> Apne mobile se WhatsApp par{' '}
-                <span className="font-mono font-bold">+34 623 78 95 80</span> ko save karke bhejein:{' '}
-                <span className="font-mono font-semibold">I allow callmebot to send me messages</span>. Jo{' '}
-                <strong>API Key</strong> mile usse neeche daalein.
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <a
-                  href="https://wa.me/34623789580?text=I%20allow%20callmebot%20to%20send%20me%20messages"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold border border-emerald-300 transition-colors"
-                >
-                  WhatsApp Bot Activate Karein
-                </a>
-                <a
-                  href="https://www.callmebot.com/blog/free-api-whatsapp-messages/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold border border-amber-300 transition-colors"
-                >
-                  Latest CallMeBot Number Check Karein
-                </a>
-              </div>
-              <div className="pt-1 border-t border-amber-200/70 text-amber-900">
-                <strong>Option 2 — CallMeBot Telegram (Zero Wait / Never Full):</strong> Telegram par{' '}
-                <a
-                  href="https://t.me/CallMeBot_txtbot"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-mono font-bold underline text-sky-700"
-                >
-                  @CallMeBot_txtbot
-                </a>{' '}
-                ko <span className="font-mono font-semibold">/start</span> bhejein, phir neeche{' '}
-                <strong>CallMeBot Key</strong> me apna Telegram <span className="font-mono font-semibold">@username</span>{' '}
-                daal dein. (Signal ke liye <span className="font-mono">+34 603 21 25 97</span> par activate karke{' '}
-                <span className="font-mono">signal:APIKEY</span> daalein.)
-              </div>
+            <div className="rounded-lg bg-white/90 border border-amber-200 p-3 text-xs text-amber-950">
+              <strong>Automatic Order Emails:</strong> Naya order save hote hi neeche diye gaye sabhi{' '}
+              <strong>5 Email IDs</strong> par sidha background me Order summary &amp; model photo email chala jayega
+              (Google Apps Script ya Make.com Email Webhook ke zariye).
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-xs font-semibold text-amber-900 mb-1">
-                  Mobile Number 1 (e.g. 971524450923)
-                </label>
-                <input
-                  type="tel"
-                  value={notifyPhone1}
-                  onChange={(e) => setNotifyPhone1(e.target.value)}
-                  placeholder="971524450923"
-                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-amber-900 mb-1">
-                  CallMeBot Key #1 (API Key / @TelegramUser / signal:Key)
-                </label>
-                <input
-                  type="text"
-                  value={callmebotKey1}
-                  onChange={(e) => setCallmebotKey1(e.target.value)}
-                  placeholder="1234567 ya @username"
-                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-amber-900 mb-1">
-                  Mobile Number 2 (e.g. 971551272001)
-                </label>
-                <input
-                  type="tel"
-                  value={notifyPhone2}
-                  onChange={(e) => setNotifyPhone2(e.target.value)}
-                  placeholder="971551272001"
-                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-amber-900 mb-1">
-                  CallMeBot Key #2 (API Key / @TelegramUser / signal:Key)
-                </label>
-                <input
-                  type="text"
-                  value={callmebotKey2}
-                  onChange={(e) => setCallmebotKey2(e.target.value)}
-                  placeholder="7654321 ya @username2"
-                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-amber-900 mb-1">
-                  Optional Auto-Email #1 (via Google Script)
+                  Notification Email #1
                 </label>
                 <input
                   type="email"
@@ -441,7 +352,7 @@ export function GoogleSyncModal({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-amber-900 mb-1">
-                  Optional Auto-Email #2 (via Google Script)
+                  Notification Email #2
                 </label>
                 <input
                   type="email"
@@ -451,16 +362,52 @@ export function GoogleSyncModal({
                   className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-amber-900 mb-1">
+                  Notification Email #3
+                </label>
+                <input
+                  type="email"
+                  value={notifyEmail3}
+                  onChange={(e) => setNotifyEmail3(e.target.value)}
+                  placeholder="accounts@saraplaza.net"
+                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-amber-900 mb-1">
+                  Notification Email #4
+                </label>
+                <input
+                  type="email"
+                  value={notifyEmail4}
+                  onChange={(e) => setNotifyEmail4(e.target.value)}
+                  placeholder="dispatch@saraplaza.net"
+                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-amber-900 mb-1">
+                  Notification Email #5
+                </label>
+                <input
+                  type="email"
+                  value={notifyEmail5}
+                  onChange={(e) => setNotifyEmail5(e.target.value)}
+                  placeholder="team@saraplaza.net"
+                  className="w-full px-3 py-2 rounded-xl border border-amber-300 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-amber-900 mb-1">
-                Custom Webhook URL (Make.com / Gmail / Automation)
+                Optional Email Webhook URL (Make.com / Gmail Automation)
               </label>
               <input
                 type="url"
-                value={whatsappWebhookUrl}
-                onChange={(e) => setWhatsappWebhookUrl(e.target.value)}
+                value={emailWebhookUrl}
+                onChange={(e) => setEmailWebhookUrl(e.target.value)}
                 placeholder="https://hook.eu1.make.com/..."
                 className="w-full px-3.5 py-2 rounded-xl border border-amber-300 bg-white text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
               />

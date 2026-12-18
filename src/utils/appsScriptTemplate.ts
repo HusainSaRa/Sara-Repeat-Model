@@ -161,11 +161,12 @@ function doGet(e) {
           sizes,
           orders,
           settings: {
-            notifyPhone1: settingsMap.notifyPhone1 || '',
-            notifyPhone2: settingsMap.notifyPhone2 || '',
             notifyEmail1: settingsMap.notifyEmail1 || '',
             notifyEmail2: settingsMap.notifyEmail2 || '',
-            whatsappWebhookUrl: settingsMap.whatsappWebhookUrl || '',
+            notifyEmail3: settingsMap.notifyEmail3 || '',
+            notifyEmail4: settingsMap.notifyEmail4 || '',
+            notifyEmail5: settingsMap.notifyEmail5 || '',
+            emailWebhookUrl: settingsMap.emailWebhookUrl || settingsMap.whatsappWebhookUrl || '',
             loginPhotoUrl: settingsMap.loginPhotoUrl || '',
             backgroundPhotoUrl: settingsMap.backgroundPhotoUrl || '',
           }
@@ -286,11 +287,12 @@ function doPost(e) {
     const safePhoto = String(settings.loginPhotoUrl || '');
     const safeBgPhoto = String(settings.backgroundPhotoUrl || '');
     writeSheetRows(ss, SHEETS.SETTINGS, ['Key', 'Value'], [
-      ['notifyPhone1', settings.notifyPhone1 || ''],
-      ['notifyPhone2', settings.notifyPhone2 || ''],
       ['notifyEmail1', settings.notifyEmail1 || ''],
       ['notifyEmail2', settings.notifyEmail2 || ''],
-      ['whatsappWebhookUrl', settings.whatsappWebhookUrl || ''],
+      ['notifyEmail3', settings.notifyEmail3 || ''],
+      ['notifyEmail4', settings.notifyEmail4 || ''],
+      ['notifyEmail5', settings.notifyEmail5 || ''],
+      ['emailWebhookUrl', settings.emailWebhookUrl || ''],
       ['loginPhotoUrl', safePhoto.length <= 48000 ? safePhoto : ''],
       ['backgroundPhotoUrl', safeBgPhoto.length <= 48000 ? safeBgPhoto : ''],
       ['lastUpdated', new Date().toISOString()]
@@ -298,7 +300,13 @@ function doPost(e) {
 
     // Automatic rich HTML email alert matching the Order View layout
     if (payload.reason && String(payload.reason).indexOf('Order ') === 0) {
-      const emails = [settings.notifyEmail1, settings.notifyEmail2].filter(Boolean);
+      const emails = [
+        settings.notifyEmail1,
+        settings.notifyEmail2,
+        settings.notifyEmail3,
+        settings.notifyEmail4,
+        settings.notifyEmail5
+      ].filter(Boolean);
       const orderNo = String(payload.reason).replace('Order ', '').trim();
       const matchedOrder = activeOrders.filter(o => o.orderNumber === orderNo)[0];
       if (emails.length > 0 && matchedOrder) {
