@@ -107,7 +107,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             alt=""
             referrerPolicy="no-referrer"
             onError={() => setBackgroundPhotoUrl('')}
-            className="max-w-[88%] max-h-[88vh] w-auto h-auto object-contain rounded-2xl opacity-50"
+            className="max-w-[88%] max-h-[88vh] w-auto h-auto object-contain rounded-2xl opacity-50 mix-blend-multiply"
           />
         </div>
       )}
@@ -130,7 +130,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                   alt="Sara Repeat Model Requirements"
                   referrerPolicy="no-referrer"
                   onError={() => setLoginPhotoUrl('')}
-                  className="max-w-full max-h-[360px] w-auto h-auto object-contain"
+                  className="max-w-full max-h-[360px] w-auto h-auto object-contain mix-blend-multiply brightness-[1.02] contrast-[1.03]"
                 />
               ) : (
                 <svg

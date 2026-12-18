@@ -403,7 +403,7 @@ export default function App() {
               alt=""
               referrerPolicy="no-referrer"
               onError={() => setCachedBgPhoto('')}
-              className="max-w-[85%] max-h-[82vh] w-auto h-auto object-contain rounded-2xl opacity-55"
+              className="max-w-[85%] max-h-[82vh] w-auto h-auto object-contain rounded-2xl opacity-55 mix-blend-multiply"
             />
           </div>
         )}
