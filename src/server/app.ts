@@ -156,7 +156,7 @@ export function saveDatabase(db: AppDatabase) {
   const targetFile = !IS_SERVERLESS && fs.existsSync(LEGACY_DB_FILE) ? LEGACY_DB_FILE : DB_FILE;
   try {
     ensureDataDir();
-    fs.writeFileSync(targetFile, JSON.stringify(db, null, 2), 'utf-8');
+    fs.writeFileSync(targetFile, JSON.stringify(db), 'utf-8');
   } catch {
     // keep in memory if disk write fails
   }
@@ -199,12 +199,28 @@ export async function syncToGoogleSheet(
   }
 
   try {
+    const payload =
+      action === 'syncMaster'
+        ? {
+            action: 'syncMaster',
+            reason,
+            mode: 'replace',
+            startIndex: 0,
+            rows: (db.master || []).map((m) => [m.category, m.model, m.colour, m.size]),
+          }
+        : {
+            action,
+            reason,
+            // Never bloat normal Orders/Settings/Credentials/Shops/Sizes sync with large Master data
+            data: { ...db, master: [] },
+          };
+
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, reason, data: db }),
+      body: JSON.stringify(payload),
       redirect: 'follow',
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(action === 'syncMaster' ? 25000 : 12000),
     });
 
     const text = await response.text();
@@ -234,6 +250,68 @@ export async function syncToGoogleSheet(
     const msg = err instanceof Error ? err.message : String(err);
     db.settings.lastSyncStatus = 'error';
     db.settings.lastSyncMessage = `Sync failed: ${msg}`;
+    saveDatabase(db);
+    broadcastUpdate('sync_status');
+    return { ok: false, message: msg };
+  }
+}
+
+async function syncMasterToGoogleSheet(
+  db: AppDatabase,
+  reason: string
+): Promise<{ ok: boolean; message: string }> {
+  const url = getEffectiveScriptUrl(db);
+  if (!url) {
+    return { ok: false, message: 'Google Script URL not configured (saved in app only).' };
+  }
+  const rows = (db.master || []).map((m) => [m.category, m.model, m.colour, m.size]);
+  const CHUNK_SIZE = 3500;
+  try {
+    if (rows.length === 0) {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'syncMaster', reason, mode: 'replace', startIndex: 0, rows: [] }),
+        redirect: 'follow',
+        signal: AbortSignal.timeout(20000),
+      });
+      const text = await resp.text();
+      const parsed = JSON.parse(text) as { ok?: boolean; error?: string };
+      if (parsed.ok === false) throw new Error(parsed.error || 'Apps Script returned an error');
+    } else {
+      for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+        const chunk = rows.slice(i, i + CHUNK_SIZE);
+        const mode = i === 0 ? 'replace' : 'append';
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'syncMaster', reason, mode, startIndex: i, rows: chunk }),
+          redirect: 'follow',
+          signal: AbortSignal.timeout(25000),
+        });
+        const text = await resp.text();
+        let parsed: { ok?: boolean; error?: string } = {};
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}: ${text.slice(0, 120)}`);
+          parsed = { ok: true };
+        }
+        if (parsed.ok === false) throw new Error(parsed.error || 'Apps Script returned an error');
+      }
+    }
+
+    db.settings.lastSyncAt = Date.now();
+    db.settings.lastSyncStatus = 'synced';
+    db.settings.lastSyncMessage = `Synced Master (${rows.length} rows) at ${new Date().toLocaleTimeString()}`;
+    saveDatabase(db);
+    lastSheetHydrateAt = Date.now();
+    broadcastUpdate('sync_status');
+    return { ok: true, message: db.settings.lastSyncMessage };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    db.settings.lastSyncStatus = 'error';
+    db.settings.lastSyncMessage = `Master sync warning: ${msg}`;
     saveDatabase(db);
     broadcastUpdate('sync_status');
     return { ok: false, message: msg };
@@ -284,7 +362,7 @@ export async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolea
     const separator = url.includes('?') ? '&' : '?';
     const response = await fetch(`${url}${separator}action=getAll`, {
       redirect: 'follow',
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(20000),
     });
     const text = await response.text();
     const parsed = JSON.parse(text);
@@ -499,7 +577,7 @@ export function createApp() {
     }
     next();
   });
-  app.use(express.json({ limit: '15mb' }));
+  app.use(express.json({ limit: '25mb' }));
   app.use((req, _res, next) => {
     if (typeof req.body === 'string') {
       try {
@@ -594,13 +672,18 @@ export function createApp() {
       if (cleanupExpiredOrders(db)) {
         await persistAndSync(db, '7-day auto-cleanup');
       }
+      const masterList = db.master || [];
+      const masterVersion = `${masterList.length}:${masterList[0]?.id || ''}:${masterList[masterList.length - 1]?.id || ''}`;
+      const clientMasterVersion = String(req.query.masterVersion || '');
+      const masterUnchanged = Boolean(clientMasterVersion) && clientMasterVersion === masterVersion;
       const role = String(req.query.role || 'STORE').toUpperCase();
       if (role !== 'ADMIN') {
         res.json({
           credentials: [],
           shops: db.shops,
           sizes: db.sizes,
-          master: db.master || [],
+          ...(masterUnchanged ? { masterUnchanged: true } : { master: masterList }),
+          masterVersion,
           orders: db.orders,
           settings: {
             ...db.settings,
@@ -609,7 +692,11 @@ export function createApp() {
         });
         return;
       }
-      res.json(db);
+      res.json({
+        ...db,
+        ...(masterUnchanged ? { master: undefined, masterUnchanged: true } : { master: masterList }),
+        masterVersion,
+      });
     } catch (err) {
       next(err);
     }
@@ -787,36 +874,74 @@ export function createApp() {
     broadcastUpdate();
     if (getEffectiveScriptUrl(db)) {
       if (IS_SERVERLESS) {
-        return await syncToGoogleSheet(db, reason, 'syncMaster');
+        return await syncMasterToGoogleSheet(db, reason);
       }
-      void syncToGoogleSheet(db, reason, 'syncMaster');
+      void syncMasterToGoogleSheet(db, reason);
+      return { ok: true, message: 'Saved! Syncing Master to Google Sheet in background.' };
     }
-    return { ok: true, message: 'Saved' };
+    return { ok: true, message: 'Saved in app.' };
   };
 
   app.post('/api/master/import', async (req, res) => {
-    const body = (req.body || {}) as { items?: Array<Partial<MasterItem>> };
-    const rawItems = Array.isArray(body.items) ? body.items : [];
+    const body = (req.body || {}) as {
+      items?: Array<Partial<MasterItem>>;
+      rows?: Array<[string?, string?, string?, string?]>;
+      mode?: 'replace' | 'append';
+      sync?: boolean;
+    };
+    const mode = body.mode === 'append' ? 'append' : 'replace';
+    const shouldSync = body.sync !== false;
     const now = Date.now();
-    const cleaned: MasterItem[] = rawItems
-      .map((item, idx) => ({
-        id: `mst-${now}-${idx}`,
-        category: String(item.category || '').trim(),
-        model: String(item.model || '').trim().toUpperCase(),
-        colour: String(item.colour || '').trim().toUpperCase(),
-        size: String(item.size || '').trim().toUpperCase(),
-      }))
-      .filter((item) => item.model.length > 0);
+
+    let cleaned: MasterItem[] = [];
+    if (Array.isArray(body.rows)) {
+      cleaned = body.rows
+        .map((r, idx) => ({
+          id: `mst-${now}-${mode === 'append' ? 'a' : 'r'}-${idx}`,
+          category: String(r?.[0] || '').trim(),
+          model: String(r?.[1] || '').trim().toUpperCase(),
+          colour: String(r?.[2] || '').trim().toUpperCase(),
+          size: String(r?.[3] || '').trim().toUpperCase(),
+        }))
+        .filter((item) => item.model.length > 0);
+    } else if (Array.isArray(body.items)) {
+      cleaned = body.items
+        .map((item, idx) => ({
+          id: `mst-${now}-${mode === 'append' ? 'a' : 'r'}-${idx}`,
+          category: String(item.category || '').trim(),
+          model: String(item.model || '').trim().toUpperCase(),
+          colour: String(item.colour || '').trim().toUpperCase(),
+          size: String(item.size || '').trim().toUpperCase(),
+        }))
+        .filter((item) => item.model.length > 0);
+    }
 
     if (cleaned.length === 0) {
-      res.status(400).json({ error: 'No valid rows found (Model column is required).' });
+      res.status(400).json({ ok: false, error: 'No valid rows found (Model column is required).' });
       return;
     }
 
     const db = await ensureFreshDbForServerless(false);
-    db.master = cleaned;
-    const syncRes = await syncMasterOnly(db, 'Import Master');
-    res.json({ ok: true, count: cleaned.length, syncMessage: syncRes.message });
+    if (mode === 'append') {
+      if (!Array.isArray(db.master)) db.master = [];
+      db.master.push(...cleaned);
+    } else {
+      db.master = cleaned;
+    }
+
+    if (shouldSync) {
+      const syncRes = await syncMasterOnly(db, 'Import Master');
+      res.json({
+        ok: true,
+        count: cleaned.length,
+        total: db.master.length,
+        syncOk: syncRes.ok,
+        syncMessage: syncRes.message,
+      });
+    } else {
+      memoryDb = db;
+      res.json({ ok: true, count: cleaned.length, total: db.master.length, syncOk: true, syncMessage: 'Chunk buffered' });
+    }
   });
 
   app.post('/api/master', async (req, res) => {

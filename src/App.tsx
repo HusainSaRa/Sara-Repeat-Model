@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Database,
   FileBarChart2,
@@ -88,6 +88,8 @@ export default function App() {
     }
   });
 
+  const masterVersionRef = useRef('');
+
   const fetchState = useCallback(
     async (forceFresh = false) => {
       if (!user) {
@@ -96,10 +98,22 @@ export default function App() {
       }
       try {
         const freshParam = forceFresh ? '&fresh=1' : '';
-        const res = await fetch(`/api/state?role=${encodeURIComponent(user.role)}${freshParam}`);
+        const mvParam = masterVersionRef.current
+          ? `&masterVersion=${encodeURIComponent(masterVersionRef.current)}`
+          : '';
+        const res = await fetch(`/api/state?role=${encodeURIComponent(user.role)}${freshParam}${mvParam}`);
         if (res.ok) {
-          const data = (await res.json()) as AppDatabase;
-          setDb(data);
+          const data = (await res.json()) as AppDatabase & {
+            masterVersion?: string;
+            masterUnchanged?: boolean;
+          };
+          if (typeof data.masterVersion === 'string') {
+            masterVersionRef.current = data.masterVersion;
+          }
+          setDb((prev) => ({
+            ...data,
+            master: data.masterUnchanged ? prev.master : (data.master || []),
+          }));
           if (typeof data.settings?.loginPhotoUrl === 'string') {
             setCachedLoginPhoto(data.settings.loginPhotoUrl);
             try {
@@ -191,6 +205,7 @@ export default function App() {
 
   const handleLogout = () => {
     localStorage.removeItem(AUTH_STORAGE_KEY);
+    masterVersionRef.current = '';
     setShowWelcome(false);
     setUser(null);
     setDb(EMPTY_DB);

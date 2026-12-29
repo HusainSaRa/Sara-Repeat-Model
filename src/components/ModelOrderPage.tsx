@@ -96,16 +96,31 @@ export function ModelOrderPage({
   const colourInputRef = useRef<HTMLInputElement>(null);
   const firstQtyInputRef = useRef<HTMLInputElement>(null);
 
+  // O(1) index of Master rows by uppercase Model Number for instant lookup even on 90k+ Excel sheets
+  const masterByModel = useMemo(() => {
+    const map = new Map<string, MasterItem[]>();
+    for (const row of master) {
+      const key = row.model.trim().toUpperCase();
+      if (!key) continue;
+      let list = map.get(key);
+      if (!list) {
+        list = [];
+        map.set(key, list);
+      }
+      list.push(row);
+    }
+    return map;
+  }, [master]);
+
   // Extract unique sorted sizes for a given model + colour from Master
   const resolveMasterSizes = useCallback(
     (modelCode: string, selectedColour: string): { sizeName: string; sizeList: string[] } | null => {
       const cleanModel = modelCode.trim().toUpperCase();
       const cleanColour = selectedColour.trim().toUpperCase();
-      const matches = master.filter((m) => {
-        if (m.model.trim().toUpperCase() !== cleanModel) return false;
-        if (!cleanColour) return true;
-        return m.colour.trim().toUpperCase() === cleanColour;
-      });
+      const modelRows = masterByModel.get(cleanModel) || [];
+      const matches = cleanColour
+        ? modelRows.filter((m) => m.colour.trim().toUpperCase() === cleanColour)
+        : modelRows;
       if (matches.length === 0) return null;
 
       const collected: string[] = [];
@@ -152,21 +167,21 @@ export function ModelOrderPage({
 
       return { sizeName: matchedGroupName, sizeList: sorted };
     },
-    [master, activeSizes]
+    [masterByModel, activeSizes]
   );
 
   // Live preview match badge while typing Model Number
   const typedModelMatch = useMemo(() => {
     const clean = modelInput.trim().toUpperCase();
     if (!clean) return null;
-    const rows = master.filter((m) => m.model.trim().toUpperCase() === clean);
+    const rows = masterByModel.get(clean) || [];
     if (rows.length === 0) return null;
     const colours = Array.from(
       new Set(rows.map((r) => r.colour.trim().toUpperCase()).filter(Boolean))
     );
     const category = rows.find((r) => r.category.trim())?.category.trim() || '';
     return { count: rows.length, colours, category };
-  }, [modelInput, master]);
+  }, [modelInput, masterByModel]);
 
   // Auto-generate shop-wise Order Number e.g. TO-001
   const nextOrderNumber = useMemo(() => {
@@ -242,7 +257,7 @@ export function ModelOrderPage({
       setQuickFillQty('');
       setPopupMasterSizeLabel('');
 
-      const masterRows = master.filter((m) => m.model.trim().toUpperCase() === clean);
+      const masterRows = masterByModel.get(clean) || [];
       const uniqueColours = Array.from(
         new Set(masterRows.map((m) => m.colour.trim().toUpperCase()).filter(Boolean))
       );
@@ -316,7 +331,7 @@ export function ModelOrderPage({
         colourInputRef.current?.focus();
       }, 60);
     },
-    [activeSizes, master, resolveMasterSizes]
+    [activeSizes, masterByModel, resolveMasterSizes]
   );
 
   const handleAddModelKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {

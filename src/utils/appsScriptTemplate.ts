@@ -231,6 +231,44 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    // Master-only save/import (supports chunked replace/append): NEVER touch Orders, OrderItems, Credentials, Shops, Sizes, or Settings
+    if (payload.action === 'syncMaster') {
+      const mode = payload.mode === 'append' ? 'append' : 'replace';
+      const rawRows = Array.isArray(payload.rows)
+        ? payload.rows
+        : (payload.data && Array.isArray(payload.data.master) ? payload.data.master : []).map((m) => [
+            m.category || '', m.model || '', m.colour || '', m.size || ''
+          ]);
+      const startIndex = Number(payload.startIndex || 0);
+      const sheet = getOrCreateSheet(ss, SHEETS.MASTER, ['ID', 'S.No', 'Category', 'Model', 'Colour', 'Size']);
+      if (mode === 'replace') {
+        const lastRow = sheet.getLastRow();
+        if (lastRow > 1) {
+          sheet.getRange(2, 1, lastRow - 1, 6).clearContent();
+        }
+      }
+      if (rawRows.length > 0) {
+        const baseRow = mode === 'append' ? Math.max(2, sheet.getLastRow() + 1) : 2;
+        const baseSerial = startIndex > 0 ? startIndex : (mode === 'append' ? Math.max(0, baseRow - 2) : 0);
+        const nowTs = Date.now();
+        const formatted = rawRows.map((r, i) => [
+          'mst-' + nowTs + '-' + (baseSerial + i),
+          baseSerial + i + 1,
+          String(r[0] || ''),
+          String(r[1] || ''),
+          String(r[2] || ''),
+          String(r[3] || ''),
+        ]);
+        sheet.getRange(baseRow, 1, formatted.length, 6).setValues(formatted);
+      }
+      return ContentService.createTextOutput(JSON.stringify({
+        ok: true,
+        syncedAt: Date.now(),
+        counts: { master: rawRows.length },
+        mode: mode
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
     const db = payload.data;
     if (!db) {
       return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Missing data payload' }))
@@ -257,19 +295,7 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
-    // Master-only save/import: NEVER touch Orders, OrderItems, Credentials, Shops, Sizes, or Settings
-    if (payload.action === 'syncMaster') {
-      const onlyMasterRows = (db.master || []).map((m, i) => [
-        m.id, i + 1, m.category || '', m.model || '', m.colour || '', m.size || ''
-      ]);
-      writeSheetRows(ss, SHEETS.MASTER,
-        ['ID', 'S.No', 'Category', 'Model', 'Colour', 'Size'], onlyMasterRows);
-      return ContentService.createTextOutput(JSON.stringify({
-        ok: true,
-        syncedAt: Date.now(),
-        counts: { master: onlyMasterRows.length }
-      })).setMimeType(ContentService.MimeType.JSON);
-    }
+    // (syncMaster handled above before db check)
 
     const credRows = (db.credentials || []).map((c, i) => [
       c.id, i + 1, c.shop, c.userId, c.password, c.role, c.status

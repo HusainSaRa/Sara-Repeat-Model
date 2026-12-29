@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import type { MasterItem } from '../types';
+import { sortSizes } from '../utils/sizeSort';
 
 interface MasterPageProps {
   master: MasterItem[];
@@ -21,30 +22,27 @@ interface MasterPageProps {
 interface PendingImport {
   fileName: string;
   items: Omit<MasterItem, 'id'>[];
+  rawRowCount: number;
   skippedRows: number;
 }
 
 const PAGE_SIZE = 100;
+const UPLOAD_CHUNK_SIZE = 2500;
 
 function normalizeHeader(raw: string): string {
   return raw.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-function resolveField(row: Record<string, unknown>, candidates: string[]): string {
-  const keys = Object.keys(row);
+function findHeaderKey(keys: string[], candidates: string[]): string | null {
   for (const key of keys) {
     const norm = normalizeHeader(key);
-    if (candidates.includes(norm)) {
-      return String(row[key] ?? '').trim();
-    }
+    if (candidates.includes(norm)) return key;
   }
   for (const key of keys) {
     const norm = normalizeHeader(key);
-    if (candidates.some((c) => norm.includes(c))) {
-      return String(row[key] ?? '').trim();
-    }
+    if (candidates.some((c) => norm.includes(c))) return key;
   }
-  return '';
+  return null;
 }
 
 export function MasterPage({ master, onRefresh }: MasterPageProps) {
@@ -62,6 +60,7 @@ export function MasterPage({ master, onRefresh }: MasterPageProps) {
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
   const [importing, setImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearing, setClearing] = useState(false);
 
@@ -198,39 +197,68 @@ export function MasterPage({ master, onRefresh }: MasterPageProps) {
         return;
       }
 
-      const parsedItems: Omit<MasterItem, 'id'>[] = [];
+      const sampleKeys = Object.keys(rawRows[0]);
+      const catKey = findHeaderKey(sampleKeys, ['category', 'cat', 'dept', 'department', 'group']);
+      const modelKey = findHeaderKey(sampleKeys, [
+        'model',
+        'modelno',
+        'modelnumber',
+        'style',
+        'styleno',
+        'item',
+        'itemcode',
+        'code',
+        'sku',
+      ]);
+      const colourKey = findHeaderKey(sampleKeys, ['colour', 'color', 'col', 'shade']);
+      const sizeKey = findHeaderKey(sampleKeys, ['size', 'sizes', 'sizegroup', 'sizename']);
+
+      if (!modelKey) {
+        setFeedback({
+          ok: false,
+          text: 'Could not find a MODEL column. Make sure your Excel has headers: CATEGORY, MODEL, COLOUR, SIZE.',
+        });
+        return;
+      }
+
+      // Group duplicate (CATEGORY, MODEL, COLOUR) rows and merge unique sorted sizes so 90k+ rows import fast without losing any data
+      const grouped = new Map<
+        string,
+        { category: string; model: string; colour: string; sizeSet: Set<string> }
+      >();
       let skippedRows = 0;
 
-      for (const row of rawRows) {
-        const cat = resolveField(row, ['category', 'cat', 'dept', 'department', 'group']);
-        const mdl = resolveField(row, [
-          'model',
-          'modelno',
-          'modelnumber',
-          'style',
-          'styleno',
-          'item',
-          'itemcode',
-          'code',
-          'sku',
-        ]).toUpperCase();
-        const col = resolveField(row, ['colour', 'color', 'col', 'shade']).toUpperCase();
-        const sz = resolveField(row, ['size', 'sizes', 'sizegroup', 'sizename']).toUpperCase();
-
+      for (let i = 0; i < rawRows.length; i += 1) {
+        const row = rawRows[i];
+        const mdl = String(row[modelKey] ?? '').trim().toUpperCase();
         if (!mdl) {
           skippedRows += 1;
           continue;
         }
+        const cat = catKey ? String(row[catKey] ?? '').trim() : '';
+        const col = colourKey ? String(row[colourKey] ?? '').trim().toUpperCase() : '';
+        const rawSz = sizeKey ? String(row[sizeKey] ?? '').trim().toUpperCase() : '';
 
-        parsedItems.push({
-          category: cat,
-          model: mdl,
-          colour: col,
-          size: sz,
-        });
+        const groupKey = `${cat.toUpperCase()}|||${mdl}|||${col}`;
+        let entry = grouped.get(groupKey);
+        if (!entry) {
+          entry = { category: cat, model: mdl, colour: col, sizeSet: new Set<string>() };
+          grouped.set(groupKey, entry);
+        }
+        if (rawSz) {
+          if (/[,;|/]/.test(rawSz)) {
+            const parts = rawSz.split(/[,;|/]+/);
+            for (const p of parts) {
+              const clean = p.trim();
+              if (clean) entry.sizeSet.add(clean);
+            }
+          } else {
+            entry.sizeSet.add(rawSz);
+          }
+        }
       }
 
-      if (parsedItems.length === 0) {
+      if (grouped.size === 0) {
         setFeedback({
           ok: false,
           text: 'Could not find valid rows. Make sure your Excel has columns: CATEGORY, MODEL, COLOUR, SIZE.',
@@ -238,9 +266,21 @@ export function MasterPage({ master, onRefresh }: MasterPageProps) {
         return;
       }
 
+      const parsedItems: Omit<MasterItem, 'id'>[] = [];
+      for (const entry of grouped.values()) {
+        const sortedSz = entry.sizeSet.size > 0 ? sortSizes(Array.from(entry.sizeSet)).join(', ') : '';
+        parsedItems.push({
+          category: entry.category,
+          model: entry.model,
+          colour: entry.colour,
+          size: sortedSz,
+        });
+      }
+
       setPendingImport({
         fileName: file.name,
         items: parsedItems,
+        rawRowCount: rawRows.length,
         skippedRows,
       });
     } catch {
@@ -251,21 +291,67 @@ export function MasterPage({ master, onRefresh }: MasterPageProps) {
   const handleConfirmImport = async () => {
     if (!pendingImport) return;
     setImporting(true);
+    setImportProgress('');
     setFeedback(null);
     try {
-      const res = await fetch('/api/master/import', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: pendingImport.items }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
-        setFeedback({ ok: false, text: data.error || 'Import failed.' });
-        return;
+      const tuples = pendingImport.items.map((item) => [
+        item.category,
+        item.model,
+        item.colour,
+        item.size,
+      ]);
+
+      const totalChunks = Math.max(1, Math.ceil(tuples.length / UPLOAD_CHUNK_SIZE));
+      let lastData: { ok?: boolean; total?: number; syncOk?: boolean; syncMessage?: string; error?: string } = {};
+
+      for (let chunkIdx = 0; chunkIdx < totalChunks; chunkIdx += 1) {
+        const start = chunkIdx * UPLOAD_CHUNK_SIZE;
+        const slice = tuples.slice(start, start + UPLOAD_CHUNK_SIZE);
+        const isFirst = chunkIdx === 0;
+        const isLast = chunkIdx === totalChunks - 1;
+
+        setImportProgress(
+          totalChunks > 1
+            ? `Uploading ${chunkIdx + 1}/${totalChunks} (${Math.min(start + slice.length, tuples.length)} / ${tuples.length})...`
+            : `Importing ${tuples.length} rows...`
+        );
+
+        const res = await fetch('/api/master/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode: isFirst ? 'replace' : 'append',
+            sync: isLast,
+            rows: slice,
+          }),
+        });
+
+        const rawText = await res.text();
+        let data: typeof lastData = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          throw new Error(`Server returned HTTP ${res.status}: ${rawText.slice(0, 120) || 'Empty response'}`);
+        }
+
+        if (!res.ok || !data.ok) {
+          throw new Error(data.error || `Import failed (HTTP ${res.status})`);
+        }
+        lastData = data;
       }
+
+      const groupedNote =
+        pendingImport.rawRowCount > pendingImport.items.length
+          ? ` (from ${pendingImport.rawRowCount} Excel rows, grouped by Model + Colour with all sizes preserved)`
+          : '';
+      const syncNote =
+        lastData.syncOk === false && lastData.syncMessage
+          ? ` — Note: saved in app, Google Sheet sync warning: ${lastData.syncMessage}`
+          : '';
+
       setFeedback({
         ok: true,
-        text: `Previous Master data removed and ${data.count} new rows imported from "${pendingImport.fileName}".`,
+        text: `Previous Master data removed and ${lastData.total ?? pendingImport.items.length} rows imported from "${pendingImport.fileName}"${groupedNote}.${syncNote}`,
       });
       setPendingImport(null);
       setPage(1);
@@ -273,10 +359,12 @@ export function MasterPage({ master, onRefresh }: MasterPageProps) {
       setSearch('');
       resetForm();
       await onRefresh();
-    } catch {
-      setFeedback({ ok: false, text: 'Network error while importing Master Excel.' });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Network error while importing Master Excel.';
+      setFeedback({ ok: false, text: msg });
     } finally {
       setImporting(false);
+      setImportProgress('');
     }
   };
 
@@ -466,7 +554,14 @@ export function MasterPage({ master, onRefresh }: MasterPageProps) {
               </h3>
               <p className="text-xs text-amber-900 mt-1">
                 Purana Master data (<strong>{master.length}</strong> rows) remove karke{' '}
-                <strong>{pendingImport.items.length}</strong> new rows add kiye jayenge.
+                <strong>{pendingImport.items.length}</strong> compact rows add kiye jayenge
+                {pendingImport.rawRowCount > pendingImport.items.length && (
+                  <>
+                    {' '}
+                    (<strong>{pendingImport.rawRowCount}</strong> Excel rows ko Model + Colour ke hisaab se group karke sab sizes safe rakhi gayi hain)
+                  </>
+                )}
+                .
                 {pendingImport.skippedRows > 0 && ` (${pendingImport.skippedRows} blank-model rows skipped)`}
               </p>
             </div>
@@ -478,7 +573,7 @@ export function MasterPage({ master, onRefresh }: MasterPageProps) {
                 className="px-4 py-2 rounded-xl text-xs font-bold text-emerald-950 bg-emerald-200 hover:bg-emerald-300 border border-emerald-300 cursor-pointer disabled:opacity-60"
               >
                 {importing
-                  ? 'Importing...'
+                  ? importProgress || 'Importing...'
                   : `Confirm Replace & Import (${pendingImport.items.length})`}
               </button>
               <button
