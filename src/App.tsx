@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Database,
   FileBarChart2,
   FileSpreadsheet,
   KeyRound,
@@ -21,13 +22,14 @@ import { CredentialsPage } from './components/CredentialsPage';
 import { GoogleSyncModal } from './components/GoogleSyncModal';
 import { LoginCelebrationOverlay } from './components/LoginCelebrationOverlay';
 import { LoginScreen } from './components/LoginScreen';
+import { MasterPage } from './components/MasterPage';
 import { ModelOrderPage } from './components/ModelOrderPage';
 import { ReportsPage } from './components/ReportsPage';
 import { ShopPage } from './components/ShopPage';
 import { SizePage } from './components/SizePage';
 import type { AppDatabase, AuthUser, SyncSettings } from './types';
 
-type PageKey = 'order' | 'reports' | 'credentials' | 'shop' | 'size';
+type PageKey = 'order' | 'reports' | 'master' | 'credentials' | 'shop' | 'size';
 
 const AUTH_STORAGE_KEY = 'sara_repeat_auth_user_v1';
 const LOGIN_PHOTO_CACHE_KEY = 'sara_repeat_login_photo_v1';
@@ -37,6 +39,7 @@ const EMPTY_DB: AppDatabase = {
   credentials: [],
   shops: [],
   sizes: [],
+  master: [],
   orders: [],
   settings: {
     googleScriptUrl: '',
@@ -232,6 +235,13 @@ export default function App() {
       activeClass: 'bg-gradient-to-r from-teal-100 to-emerald-100 text-teal-900 border border-teal-200 shadow-xs',
     },
     {
+      key: 'master',
+      label: 'Master',
+      icon: Database,
+      activeClass: 'bg-gradient-to-r from-purple-100 to-fuchsia-100 text-purple-900 border border-purple-200 shadow-xs',
+      adminOnly: true,
+    },
+    {
       key: 'credentials',
       label: 'Credentials',
       icon: KeyRound,
@@ -259,6 +269,7 @@ export default function App() {
   const pageLabels: Record<PageKey, string> = {
     order: 'Model Order',
     reports: 'Reports',
+    master: 'Master',
     credentials: 'Credentials',
     shop: 'Shop Master',
     size: 'Size Master',
@@ -475,6 +486,7 @@ export default function App() {
                   user={user}
                   shops={db.shops}
                   sizes={db.sizes}
+                  master={db.master || []}
                   orders={db.orders}
                   settings={db.settings}
                   onRefresh={refreshFreshState}
@@ -490,6 +502,10 @@ export default function App() {
                   shops={db.shops}
                   onRefresh={refreshFreshState}
                 />
+              )}
+
+              {activePage === 'master' && isAdmin && (
+                <MasterPage master={db.master || []} onRefresh={refreshFreshState} />
               )}
 
               {activePage === 'credentials' && isAdmin && (

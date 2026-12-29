@@ -71,10 +71,19 @@ interface SyncSettings {
   lastSyncMessage: string;
 }
 
+interface MasterItem {
+  id: string;
+  category: string;
+  model: string;
+  colour: string;
+  size: string;
+}
+
 interface AppDatabase {
   credentials: Credential[];
   shops: Shop[];
   sizes: SizeGroup[];
+  master: MasterItem[];
   orders: Order[];
   settings: SyncSettings;
 }
@@ -203,6 +212,7 @@ function getSeedData(): AppDatabase {
         status: 'ACTIVE',
       },
     ],
+    master: [],
     orders: [],
     settings: {
       googleScriptUrl: envUrl,
@@ -265,6 +275,7 @@ function loadDatabase(): AppDatabase {
       credentials: parsed.credentials || [],
       shops: parsed.shops || [],
       sizes: parsed.sizes || [],
+      master: Array.isArray(parsed.master) ? parsed.master : [],
       orders: parsed.orders || [],
       settings: {
         ...getSeedData().settings,
@@ -296,7 +307,7 @@ function cleanupExpiredOrders(db: AppDatabase): boolean {
 async function syncToGoogleSheet(
   db: AppDatabase,
   reason: string,
-  action: 'syncAll' | 'syncSettings' = 'syncAll'
+  action: 'syncAll' | 'syncSettings' | 'syncMaster' = 'syncAll'
 ): Promise<{ ok: boolean; message: string }> {
   const url = getEffectiveScriptUrl(db);
   if (!url) {
@@ -407,6 +418,17 @@ async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolean; mess
         ...sz,
         sizes: sortSizes(sz.sizes || []),
       }));
+    }
+    if (Array.isArray(remote.master)) {
+      db.master = remote.master
+        .map((m: Partial<MasterItem>, idx: number) => ({
+          id: String(m.id || `master-${Date.now()}-${idx}`),
+          category: String(m.category || '').trim(),
+          model: String(m.model || '').trim().toUpperCase(),
+          colour: String(m.colour || '').trim().toUpperCase(),
+          size: String(m.size || '').trim().toUpperCase(),
+        }))
+        .filter((m: MasterItem) => m.model.length > 0);
     }
     if (Array.isArray(remote.orders)) {
       db.orders = remote.orders.map((o: Order) => ({
@@ -595,7 +617,7 @@ app.use((req, _res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '15mb' }));
 
 app.use((req, _res, next) => {
   if (typeof req.body === 'string') {
@@ -683,6 +705,7 @@ app.get(
         credentials: [],
         shops: db.shops,
         sizes: db.sizes,
+        master: db.master || [],
         orders: db.orders,
         settings: {
           ...db.settings,
@@ -827,6 +850,126 @@ app.delete(
     const db = await ensureFreshDb(false);
     db.shops = db.shops.filter((s) => s.id !== id);
     await persistAndSync(db, 'Delete Shop');
+    res.json({ ok: true });
+  })
+);
+
+app.post(
+  '/api/master/import',
+  wrap(async (req, res) => {
+    const body = (req.body || {}) as { items?: Array<Partial<MasterItem>> };
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    const now = Date.now();
+    const cleaned: MasterItem[] = rawItems
+      .map((item, idx) => ({
+        id: `mst-${now}-${idx}`,
+        category: String(item.category || '').trim(),
+        model: String(item.model || '').trim().toUpperCase(),
+        colour: String(item.colour || '').trim().toUpperCase(),
+        size: String(item.size || '').trim().toUpperCase(),
+      }))
+      .filter((item) => item.model.length > 0);
+
+    if (cleaned.length === 0) {
+      res.status(400).json({ error: 'No valid rows found (Model column is required).' });
+      return;
+    }
+
+    const db = await ensureFreshDb(false);
+    db.master = cleaned;
+    saveDatabase(db);
+    let syncMessage = 'Saved';
+    if (getEffectiveScriptUrl(db)) {
+      const syncRes = await syncToGoogleSheet(db, 'Import Master', 'syncMaster');
+      syncMessage = syncRes.message;
+    }
+    res.json({ ok: true, count: cleaned.length, syncMessage });
+  })
+);
+
+app.post(
+  '/api/master',
+  wrap(async (req, res) => {
+    const body = (req.body || {}) as Partial<MasterItem>;
+    const model = String(body.model || '').trim().toUpperCase();
+    if (!model) {
+      res.status(400).json({ error: 'Model is required' });
+      return;
+    }
+    const db = await ensureFreshDb(false);
+    const created: MasterItem = {
+      id: `mst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      category: String(body.category || '').trim(),
+      model,
+      colour: String(body.colour || '').trim().toUpperCase(),
+      size: String(body.size || '').trim().toUpperCase(),
+    };
+    if (!Array.isArray(db.master)) db.master = [];
+    db.master.unshift(created);
+    saveDatabase(db);
+    if (getEffectiveScriptUrl(db)) {
+      await syncToGoogleSheet(db, 'Add Master Item', 'syncMaster');
+    }
+    res.json(created);
+  })
+);
+
+app.put(
+  '/api/master/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id || '');
+    const body = (req.body || {}) as Partial<MasterItem>;
+    const db = await ensureFreshDb(false);
+    if (!Array.isArray(db.master)) db.master = [];
+    const idx = db.master.findIndex((m) => m.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Master row not found' });
+      return;
+    }
+    const existing = db.master[idx];
+    const nextModel = body.model !== undefined ? String(body.model).trim().toUpperCase() : existing.model;
+    if (!nextModel) {
+      res.status(400).json({ error: 'Model is required' });
+      return;
+    }
+    db.master[idx] = {
+      ...existing,
+      category: body.category !== undefined ? String(body.category).trim() : existing.category,
+      model: nextModel,
+      colour: body.colour !== undefined ? String(body.colour).trim().toUpperCase() : existing.colour,
+      size: body.size !== undefined ? String(body.size).trim().toUpperCase() : existing.size,
+    };
+    saveDatabase(db);
+    if (getEffectiveScriptUrl(db)) {
+      await syncToGoogleSheet(db, 'Update Master Item', 'syncMaster');
+    }
+    res.json(db.master[idx]);
+  })
+);
+
+app.delete(
+  '/api/master/:id',
+  wrap(async (req, res) => {
+    const id = String(req.params.id || '');
+    const db = await ensureFreshDb(false);
+    db.master = (db.master || []).filter((m) => m.id !== id);
+    saveDatabase(db);
+    if (getEffectiveScriptUrl(db)) {
+      await syncToGoogleSheet(db, 'Delete Master Item', 'syncMaster');
+    }
+    res.json({ ok: true });
+  })
+);
+
+app.delete(
+  '/api/master',
+  wrap(async (_req, res) => {
+    const db = await ensureFreshDb(false);
+    db.master = [];
+    saveDatabase(db);
+    if (getEffectiveScriptUrl(db)) {
+      await syncToGoogleSheet(db, 'Clear Master', 'syncMaster');
+    }
     res.json({ ok: true });
   })
 );

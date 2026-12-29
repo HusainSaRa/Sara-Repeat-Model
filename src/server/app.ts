@@ -1,7 +1,7 @@
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import type { AppDatabase, Credential, Order, Shop, SizeGroup } from '../types';
+import type { AppDatabase, Credential, MasterItem, Order, Shop, SizeGroup } from '../types';
 import { sortSizes } from '../utils/sizeSort';
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
@@ -75,6 +75,7 @@ export function getSeedData(): AppDatabase {
         status: 'ACTIVE',
       },
     ],
+    master: [],
     orders: [],
     settings: {
       googleScriptUrl: envUrl,
@@ -129,6 +130,7 @@ export function loadDatabase(): AppDatabase {
       credentials: parsed.credentials || [],
       shops: parsed.shops || [],
       sizes: parsed.sizes || [],
+      master: Array.isArray(parsed.master) ? parsed.master : [],
       orders: parsed.orders || [],
       settings: {
         ...getSeedData().settings,
@@ -189,7 +191,7 @@ export function cleanupExpiredOrders(db: AppDatabase): boolean {
 export async function syncToGoogleSheet(
   db: AppDatabase,
   reason: string,
-  action: 'syncAll' | 'syncSettings' = 'syncAll'
+  action: 'syncAll' | 'syncSettings' | 'syncMaster' = 'syncAll'
 ): Promise<{ ok: boolean; message: string }> {
   const url = getEffectiveScriptUrl(db);
   if (!url) {
@@ -302,6 +304,17 @@ export async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolea
         ...sz,
         sizes: sortSizes(sz.sizes || []),
       }));
+    }
+    if (Array.isArray(remote.master)) {
+      db.master = remote.master
+        .map((m: Partial<MasterItem>, idx: number) => ({
+          id: String(m.id || `master-${Date.now()}-${idx}`),
+          category: String(m.category || '').trim(),
+          model: String(m.model || '').trim().toUpperCase(),
+          colour: String(m.colour || '').trim().toUpperCase(),
+          size: String(m.size || '').trim().toUpperCase(),
+        }))
+        .filter((m: MasterItem) => m.model.length > 0);
     }
     if (Array.isArray(remote.orders)) {
       db.orders = remote.orders.map((o: Order) => ({
@@ -486,7 +499,7 @@ export function createApp() {
     }
     next();
   });
-  app.use(express.json({ limit: '5mb' }));
+  app.use(express.json({ limit: '15mb' }));
   app.use((req, _res, next) => {
     if (typeof req.body === 'string') {
       try {
@@ -587,6 +600,7 @@ export function createApp() {
           credentials: [],
           shops: db.shops,
           sizes: db.sizes,
+          master: db.master || [],
           orders: db.orders,
           settings: {
             ...db.settings,
@@ -764,6 +778,107 @@ export function createApp() {
     const db = await ensureFreshDbForServerless(false);
     db.sizes = db.sizes.filter((s) => s.id !== id);
     await persistAndSync(db, 'Delete Size Group');
+    res.json({ ok: true });
+  });
+
+  // --- MASTER CRUD & EXCEL REPLACE IMPORT ---
+  const syncMasterOnly = async (db: AppDatabase, reason: string) => {
+    saveDatabase(db);
+    broadcastUpdate();
+    if (getEffectiveScriptUrl(db)) {
+      if (IS_SERVERLESS) {
+        return await syncToGoogleSheet(db, reason, 'syncMaster');
+      }
+      void syncToGoogleSheet(db, reason, 'syncMaster');
+    }
+    return { ok: true, message: 'Saved' };
+  };
+
+  app.post('/api/master/import', async (req, res) => {
+    const body = (req.body || {}) as { items?: Array<Partial<MasterItem>> };
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+    const now = Date.now();
+    const cleaned: MasterItem[] = rawItems
+      .map((item, idx) => ({
+        id: `mst-${now}-${idx}`,
+        category: String(item.category || '').trim(),
+        model: String(item.model || '').trim().toUpperCase(),
+        colour: String(item.colour || '').trim().toUpperCase(),
+        size: String(item.size || '').trim().toUpperCase(),
+      }))
+      .filter((item) => item.model.length > 0);
+
+    if (cleaned.length === 0) {
+      res.status(400).json({ error: 'No valid rows found (Model column is required).' });
+      return;
+    }
+
+    const db = await ensureFreshDbForServerless(false);
+    db.master = cleaned;
+    const syncRes = await syncMasterOnly(db, 'Import Master');
+    res.json({ ok: true, count: cleaned.length, syncMessage: syncRes.message });
+  });
+
+  app.post('/api/master', async (req, res) => {
+    const body = (req.body || {}) as Partial<MasterItem>;
+    const model = String(body.model || '').trim().toUpperCase();
+    if (!model) {
+      res.status(400).json({ error: 'Model is required' });
+      return;
+    }
+    const db = await ensureFreshDbForServerless(false);
+    const created: MasterItem = {
+      id: `mst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      category: String(body.category || '').trim(),
+      model,
+      colour: String(body.colour || '').trim().toUpperCase(),
+      size: String(body.size || '').trim().toUpperCase(),
+    };
+    if (!Array.isArray(db.master)) db.master = [];
+    db.master.unshift(created);
+    await syncMasterOnly(db, 'Add Master Item');
+    res.json(created);
+  });
+
+  app.put('/api/master/:id', async (req, res) => {
+    const { id } = req.params;
+    const body = (req.body || {}) as Partial<MasterItem>;
+    const db = await ensureFreshDbForServerless(false);
+    if (!Array.isArray(db.master)) db.master = [];
+    const idx = db.master.findIndex((m) => m.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Master row not found' });
+      return;
+    }
+    const existing = db.master[idx];
+    const nextModel = body.model !== undefined ? String(body.model).trim().toUpperCase() : existing.model;
+    if (!nextModel) {
+      res.status(400).json({ error: 'Model is required' });
+      return;
+    }
+    db.master[idx] = {
+      ...existing,
+      category: body.category !== undefined ? String(body.category).trim() : existing.category,
+      model: nextModel,
+      colour: body.colour !== undefined ? String(body.colour).trim().toUpperCase() : existing.colour,
+      size: body.size !== undefined ? String(body.size).trim().toUpperCase() : existing.size,
+    };
+    await syncMasterOnly(db, 'Update Master Item');
+    res.json(db.master[idx]);
+  });
+
+  app.delete('/api/master/:id', async (req, res) => {
+    const { id } = req.params;
+    const db = await ensureFreshDbForServerless(false);
+    db.master = (db.master || []).filter((m) => m.id !== id);
+    await syncMasterOnly(db, 'Delete Master Item');
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/master', async (_req, res) => {
+    const db = await ensureFreshDbForServerless(false);
+    db.master = [];
+    await syncMasterOnly(db, 'Clear Master');
     res.json({ ok: true });
   });
 

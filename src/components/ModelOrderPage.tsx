@@ -10,7 +10,16 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { AuthUser, Order, OrderItem, Shop, SizeGroup, SizeQty, SyncSettings } from '../types';
+import type {
+  AuthUser,
+  MasterItem,
+  Order,
+  OrderItem,
+  Shop,
+  SizeGroup,
+  SizeQty,
+  SyncSettings,
+} from '../types';
 import { buildModelImageUrl, sortSizes } from '../utils/sizeSort';
 import { ModelImage } from './ModelImage';
 
@@ -18,6 +27,7 @@ interface ModelOrderPageProps {
   user: AuthUser;
   shops: Shop[];
   sizes: SizeGroup[];
+  master: MasterItem[];
   orders: Order[];
   settings: SyncSettings;
   onRefresh: () => Promise<void>;
@@ -29,6 +39,7 @@ export function ModelOrderPage({
   user,
   shops,
   sizes,
+  master,
   orders,
   settings,
   onRefresh,
@@ -72,14 +83,90 @@ export function ModelOrderPage({
   // Popup state
   const [popupOpen, setPopupOpen] = useState(false);
   const [popupModel, setPopupModel] = useState('');
+  const [popupCategory, setPopupCategory] = useState('');
   const [popupColour, setPopupColour] = useState('');
+  const [popupMasterColours, setPopupMasterColours] = useState<string[]>([]);
   const [popupSizeName, setPopupSizeName] = useState('');
+  const [popupMasterSizeLabel, setPopupMasterSizeLabel] = useState('');
   const [popupSizeQtys, setPopupSizeQtys] = useState<SizeQty[]>([]);
   const [quickFillQty, setQuickFillQty] = useState('');
   const [popupError, setPopupError] = useState('');
 
   const addModelInputRef = useRef<HTMLInputElement>(null);
   const colourInputRef = useRef<HTMLInputElement>(null);
+  const firstQtyInputRef = useRef<HTMLInputElement>(null);
+
+  // Extract unique sorted sizes for a given model + colour from Master
+  const resolveMasterSizes = useCallback(
+    (modelCode: string, selectedColour: string): { sizeName: string; sizeList: string[] } | null => {
+      const cleanModel = modelCode.trim().toUpperCase();
+      const cleanColour = selectedColour.trim().toUpperCase();
+      const matches = master.filter((m) => {
+        if (m.model.trim().toUpperCase() !== cleanModel) return false;
+        if (!cleanColour) return true;
+        return m.colour.trim().toUpperCase() === cleanColour;
+      });
+      if (matches.length === 0) return null;
+
+      const collected: string[] = [];
+      let matchedGroupName = '';
+
+      for (const row of matches) {
+        const raw = row.size.trim();
+        if (!raw) continue;
+        const sizeGroupMatch = activeSizes.find(
+          (sg) => sg.sizeName.trim().toUpperCase() === raw.toUpperCase()
+        );
+        if (sizeGroupMatch) {
+          collected.push(...sizeGroupMatch.sizes);
+          if (!matchedGroupName) matchedGroupName = sizeGroupMatch.sizeName;
+        } else if (/[,;|/]/.test(raw)) {
+          collected.push(
+            ...raw
+              .split(/[,;|/]+/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+          );
+        } else {
+          collected.push(raw);
+        }
+      }
+
+      const sorted = sortSizes(collected);
+      if (sorted.length === 0) return null;
+
+      if (!matchedGroupName) {
+        const exactGroup = activeSizes.find((sg) => {
+          const gs = sortSizes(sg.sizes);
+          return gs.length === sorted.length && gs.every((val, i) => val === sorted[i]);
+        });
+        if (exactGroup) {
+          matchedGroupName = exactGroup.sizeName;
+        } else {
+          matchedGroupName =
+            sorted.length === 1
+              ? `MASTER (${sorted[0]})`
+              : `MASTER (${sorted[0]} to ${sorted[sorted.length - 1]})`;
+        }
+      }
+
+      return { sizeName: matchedGroupName, sizeList: sorted };
+    },
+    [master, activeSizes]
+  );
+
+  // Live preview match badge while typing Model Number
+  const typedModelMatch = useMemo(() => {
+    const clean = modelInput.trim().toUpperCase();
+    if (!clean) return null;
+    const rows = master.filter((m) => m.model.trim().toUpperCase() === clean);
+    if (rows.length === 0) return null;
+    const colours = Array.from(
+      new Set(rows.map((r) => r.colour.trim().toUpperCase()).filter(Boolean))
+    );
+    const category = rows.find((r) => r.category.trim())?.category.trim() || '';
+    return { count: rows.length, colours, category };
+  }, [modelInput, master]);
 
   // Auto-generate shop-wise Order Number e.g. TO-001
   const nextOrderNumber = useMemo(() => {
@@ -121,6 +208,27 @@ export function ModelOrderPage({
     [activeSizes]
   );
 
+  const applyMasterColour = useCallback(
+    (modelCode: string, selectedColour: string, focusQty = false) => {
+      const upper = selectedColour.trim().toUpperCase();
+      setPopupColour(upper);
+      setPopupError('');
+      const resolved = resolveMasterSizes(modelCode, upper);
+      if (resolved) {
+        setPopupSizeName(resolved.sizeName);
+        const isExistingGroup = activeSizes.some((sg) => sg.sizeName === resolved.sizeName);
+        setPopupMasterSizeLabel(isExistingGroup ? '' : resolved.sizeName);
+        setPopupSizeQtys(resolved.sizeList.map((sz) => ({ size: sz, qty: 0 })));
+        if (focusQty) {
+          setTimeout(() => {
+            firstQtyInputRef.current?.focus();
+          }, 40);
+        }
+      }
+    },
+    [resolveMasterSizes, activeSizes]
+  );
+
   const openModelPopup = useCallback(
     (rawModel: string) => {
       const clean = rawModel.trim().toUpperCase();
@@ -131,10 +239,69 @@ export function ModelOrderPage({
       setPageError('');
       setPopupError('');
       setPopupModel(clean);
-      setPopupColour('');
       setQuickFillQty('');
+      setPopupMasterSizeLabel('');
 
-      // Default to first active size set if available
+      const masterRows = master.filter((m) => m.model.trim().toUpperCase() === clean);
+      const uniqueColours = Array.from(
+        new Set(masterRows.map((m) => m.colour.trim().toUpperCase()).filter(Boolean))
+      );
+      const foundCategory = masterRows.find((m) => m.category.trim())?.category.trim() || '';
+
+      setPopupCategory(foundCategory);
+      setPopupMasterColours(uniqueColours);
+
+      if (masterRows.length > 0) {
+        if (uniqueColours.length === 1) {
+          const singleCol = uniqueColours[0];
+          setPopupColour(singleCol);
+          const resolved = resolveMasterSizes(clean, singleCol);
+          if (resolved) {
+            setPopupSizeName(resolved.sizeName);
+            const isExistingGroup = activeSizes.some((sg) => sg.sizeName === resolved.sizeName);
+            setPopupMasterSizeLabel(isExistingGroup ? '' : resolved.sizeName);
+            setPopupSizeQtys(resolved.sizeList.map((sz) => ({ size: sz, qty: 0 })));
+          } else if (activeSizes.length > 0) {
+            setPopupSizeName(activeSizes[0].sizeName);
+            setPopupSizeQtys(sortSizes(activeSizes[0].sizes).map((sz) => ({ size: sz, qty: 0 })));
+          } else {
+            setPopupSizeName('');
+            setPopupSizeQtys([]);
+          }
+          setPopupOpen(true);
+          setTimeout(() => {
+            firstQtyInputRef.current?.focus();
+          }, 60);
+          return;
+        }
+
+        if (uniqueColours.length > 1) {
+          // Show all available colours clearly; clicking any colour loads its sizes below
+          setPopupColour('');
+          setPopupSizeName('');
+          setPopupSizeQtys([]);
+          setPopupOpen(true);
+          return;
+        }
+
+        // Master row exists without colour specified -> still auto-load sizes
+        setPopupColour('');
+        const resolved = resolveMasterSizes(clean, '');
+        if (resolved) {
+          setPopupSizeName(resolved.sizeName);
+          const isExistingGroup = activeSizes.some((sg) => sg.sizeName === resolved.sizeName);
+          setPopupMasterSizeLabel(isExistingGroup ? '' : resolved.sizeName);
+          setPopupSizeQtys(resolved.sizeList.map((sz) => ({ size: sz, qty: 0 })));
+        }
+        setPopupOpen(true);
+        setTimeout(() => {
+          colourInputRef.current?.focus();
+        }, 60);
+        return;
+      }
+
+      // Not in Master: default manual entry flow
+      setPopupColour('');
       if (activeSizes.length > 0) {
         const first = activeSizes[0];
         setPopupSizeName(first.sizeName);
@@ -149,7 +316,7 @@ export function ModelOrderPage({
         colourInputRef.current?.focus();
       }, 60);
     },
-    [activeSizes]
+    [activeSizes, master, resolveMasterSizes]
   );
 
   const handleAddModelKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -474,6 +641,19 @@ export function ModelOrderPage({
               <span>Open Model Popup</span>
             </button>
           </div>
+          {typedModelMatch && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-purple-900">
+              <span className="px-2.5 py-0.5 rounded-lg bg-purple-100 border border-purple-200">
+                Master Match{typedModelMatch.category ? ` · ${typedModelMatch.category}` : ''}
+              </span>
+              {typedModelMatch.colours.length > 0 && (
+                <span className="text-purple-800">
+                  {typedModelMatch.colours.length} Colour{typedModelMatch.colours.length > 1 ? 's' : ''}:{' '}
+                  <strong className="font-mono">{typedModelMatch.colours.join(', ')}</strong>
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -579,10 +759,15 @@ export function ModelOrderPage({
           <div className="w-full max-w-4xl bg-white rounded-2xl shadow-xl border border-indigo-200 overflow-hidden my-6">
             {/* Popup Top Bar */}
             <div className="px-5 py-3.5 bg-gradient-to-r from-indigo-100 via-violet-100 to-fuchsia-100 text-indigo-900 border-b border-indigo-200 flex items-center justify-between">
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono font-bold text-lg tracking-wide bg-white/85 px-3 py-1 rounded-lg border border-indigo-200">
                   {popupModel}
                 </span>
+                {popupCategory && (
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 border border-purple-200">
+                    {popupCategory}
+                  </span>
+                )}
                 <span className="text-xs text-indigo-800">
                   Order: <strong className="font-mono text-indigo-900">{nextOrderNumber}</strong>
                 </span>
@@ -623,18 +808,57 @@ export function ModelOrderPage({
 
               {/* Right Structured Entry Grid */}
               <div className="md:col-span-7 flex flex-col border border-indigo-200 rounded-xl overflow-hidden bg-white">
-                {/* COLOUR Row */}
+                {/* COLOUR Row (shows Master colour buttons when available) */}
                 <div className="grid grid-cols-12 border-b border-indigo-100 bg-amber-50/50">
-                  <div className="col-span-5 px-4 py-2.5 font-bold text-xs uppercase tracking-wider text-indigo-900 border-r border-indigo-100 flex items-center">
-                    COLOUR
+                  <div className="col-span-5 px-4 py-2.5 font-bold text-xs uppercase tracking-wider text-indigo-900 border-r border-indigo-100 flex flex-col justify-center gap-0.5">
+                    <span>COLOUR</span>
+                    {popupMasterColours.length > 0 && (
+                      <span className="text-[10px] font-semibold normal-case tracking-normal text-purple-700">
+                        {popupMasterColours.length} from Master — click colour
+                      </span>
+                    )}
                   </div>
-                  <div className="col-span-7 p-1.5">
+                  <div className="col-span-7 p-2 space-y-2">
+                    {popupMasterColours.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {popupMasterColours.map((col) => {
+                          const isSelected = popupColour.trim().toUpperCase() === col;
+                          return (
+                            <button
+                              key={col}
+                              type="button"
+                              onClick={() => applyMasterColour(popupModel, col, true)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase border transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs'
+                                  : 'bg-white text-indigo-900 border-amber-300 hover:bg-amber-100'
+                              }`}
+                            >
+                              {col}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                     <input
                       ref={colourInputRef}
                       type="text"
                       value={popupColour}
-                      onChange={(e) => setPopupColour(e.target.value)}
-                      placeholder="MANUALLY TYPE COLOUR"
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setPopupColour(val);
+                        const match = popupMasterColours.find(
+                          (c) => c === val.trim().toUpperCase()
+                        );
+                        if (match) {
+                          applyMasterColour(popupModel, match, false);
+                        }
+                      }}
+                      placeholder={
+                        popupMasterColours.length > 0
+                          ? 'Click colour above or type manually'
+                          : 'MANUALLY TYPE COLOUR'
+                      }
                       className="w-full px-3 py-1.5 rounded-lg border border-amber-200 bg-white text-sm font-bold uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-300"
                     />
                   </div>
@@ -648,10 +872,16 @@ export function ModelOrderPage({
                   <div className="col-span-7 p-1.5">
                     <select
                       value={popupSizeName}
-                      onChange={(e) => loadSizeTemplate(e.target.value)}
+                      onChange={(e) => {
+                        setPopupMasterSizeLabel('');
+                        loadSizeTemplate(e.target.value);
+                      }}
                       className="w-full px-3 py-1.5 rounded-lg border border-sky-200 bg-white text-sm font-bold text-indigo-900 focus:outline-none focus:ring-2 focus:ring-indigo-300"
                     >
                       <option value="">SELECT SIZE NAME</option>
+                      {popupMasterSizeLabel && (
+                        <option value={popupMasterSizeLabel}>{popupMasterSizeLabel}</option>
+                      )}
                       {activeSizes.map((sz) => (
                         <option key={sz.id} value={sz.sizeName}>
                           {sz.sizeName}
@@ -694,8 +924,10 @@ export function ModelOrderPage({
                 {/* Sorted Size Rows */}
                 <div className="divide-y divide-indigo-100/70 max-h-60 overflow-y-auto">
                   {popupSizeQtys.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-slate-500">
-                      Select a Size Name above to populate sorted size rows.
+                    <div className="py-8 text-center text-xs text-slate-500 px-4">
+                      {popupMasterColours.length > 1 && !popupColour
+                        ? 'Upar diye gaye Colour par click karein — us colour ki sizes neeche aa jayengi.'
+                        : 'Select a Size Name above to populate sorted size rows.'}
                     </div>
                   ) : (
                     popupSizeQtys.map((row, idx) => (
@@ -708,6 +940,7 @@ export function ModelOrderPage({
                         </div>
                         <div className="col-span-6 p-1.5 flex justify-center">
                           <input
+                            ref={idx === 0 ? firstQtyInputRef : undefined}
                             type="number"
                             min={0}
                             value={row.qty === 0 ? '' : row.qty}

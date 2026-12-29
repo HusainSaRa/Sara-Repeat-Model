@@ -8,6 +8,7 @@ const SHEETS = {
   CREDENTIALS: 'Credentials',
   SHOPS: 'Shops',
   SIZES: 'Sizes',
+  MASTER: 'Master',
   ORDERS: 'Orders',
   ORDER_ITEMS: 'OrderItems',
   SETTINGS: 'Settings',
@@ -40,6 +41,7 @@ function initAllSheets(ss) {
   getOrCreateSheet(ss, SHEETS.CREDENTIALS, ['ID', 'S.No', 'Shop', 'User ID', 'Password', 'Role', 'Status']);
   getOrCreateSheet(ss, SHEETS.SHOPS, ['ID', 'S.No', 'Shop Name', 'Shop Prefix', 'Status']);
   getOrCreateSheet(ss, SHEETS.SIZES, ['ID', 'S.No', 'Size Name', 'Sizes (Sorted)', 'Status']);
+  getOrCreateSheet(ss, SHEETS.MASTER, ['ID', 'S.No', 'Category', 'Model', 'Colour', 'Size']);
   getOrCreateSheet(ss, SHEETS.ORDERS, [
     'ID', 'Order Number', 'Shop Prefix', 'Date', 'Order Qty',
     'Received By Admin', 'Received At', 'Days Left', 'Created By', 'Created At'
@@ -103,6 +105,16 @@ function doGet(e) {
           status: String(r[4] || 'ACTIVE') === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
         }));
 
+      const master = readRows(SHEETS.MASTER)
+        .filter(r => r[0] || r[3])
+        .map(r => ({
+          id: String(r[0] || Utilities.getUuid()),
+          category: String(r[2] || ''),
+          model: String(r[3] || '').toUpperCase(),
+          colour: String(r[4] || '').toUpperCase(),
+          size: String(r[5] || '').toUpperCase(),
+        }));
+
       const itemRows = readRows(SHEETS.ORDER_ITEMS);
       const itemsByOrder = {};
       itemRows.forEach((r, idx) => {
@@ -159,6 +171,7 @@ function doGet(e) {
           credentials,
           shops,
           sizes,
+          master,
           orders,
           settings: {
             notifyEmail1: settingsMap.notifyEmail1 || '',
@@ -244,6 +257,20 @@ function doPost(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    // Master-only save/import: NEVER touch Orders, OrderItems, Credentials, Shops, Sizes, or Settings
+    if (payload.action === 'syncMaster') {
+      const onlyMasterRows = (db.master || []).map((m, i) => [
+        m.id, i + 1, m.category || '', m.model || '', m.colour || '', m.size || ''
+      ]);
+      writeSheetRows(ss, SHEETS.MASTER,
+        ['ID', 'S.No', 'Category', 'Model', 'Colour', 'Size'], onlyMasterRows);
+      return ContentService.createTextOutput(JSON.stringify({
+        ok: true,
+        syncedAt: Date.now(),
+        counts: { master: onlyMasterRows.length }
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
     const credRows = (db.credentials || []).map((c, i) => [
       c.id, i + 1, c.shop, c.userId, c.password, c.role, c.status
     ]);
@@ -261,6 +288,15 @@ function doPost(e) {
     ]);
     writeSheetRows(ss, SHEETS.SIZES,
       ['ID', 'S.No', 'Size Name', 'Sizes (Sorted)', 'Status'], sizeRows);
+
+    const masterList = Array.isArray(db.master) ? db.master : [];
+    const masterRows = masterList.map((m, i) => [
+      m.id, i + 1, m.category || '', m.model || '', m.colour || '', m.size || ''
+    ]);
+    if (masterRows.length > 0) {
+      writeSheetRows(ss, SHEETS.MASTER,
+        ['ID', 'S.No', 'Category', 'Model', 'Colour', 'Size'], masterRows);
+    }
 
     const now = Date.now();
     const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
@@ -365,6 +401,7 @@ function doPost(e) {
         credentials: credRows.length,
         shops: shopRows.length,
         sizes: sizeRows.length,
+        master: masterRows.length,
         orders: orderRows.length
       }
     })).setMimeType(ContentService.MimeType.JSON);

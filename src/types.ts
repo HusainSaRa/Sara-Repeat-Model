@@ -67,10 +67,19 @@ export interface SyncSettings {
   lastSyncMessage: string;
 }
 
+export interface MasterItem {
+  id: string;
+  category: string;
+  model: string;
+  colour: string;
+  size: string;
+}
+
 export interface AppDatabase {
   credentials: Credential[];
   shops: Shop[];
   sizes: SizeGroup[];
+  master: MasterItem[];
   orders: Order[];
   settings: SyncSettings;
 }
