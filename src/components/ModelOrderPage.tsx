@@ -892,14 +892,15 @@ export function ModelOrderPage({
                 : 'grid-cols-1';
         const isMultiColSizes = sizeCount > 6;
         const isUltraCompact = sizeCount > 16;
-        const modalWidthClass =
-          sizeCount > 12
-            ? 'max-w-[97vw]'
-            : sizeCount > 6
-              ? 'max-w-6xl'
-              : 'max-w-5xl';
-        const imgColSpan = sizeCount > 12 ? 'lg:col-span-4' : 'lg:col-span-5';
-        const tableColSpan = sizeCount > 12 ? 'lg:col-span-8' : 'lg:col-span-7';
+        const hasManyColours = popupMasterColours.length > 8;
+        const useWideLayout = sizeCount > 12 || hasManyColours;
+        const modalWidthClass = useWideLayout
+          ? 'max-w-[97vw]'
+          : sizeCount > 6
+            ? 'max-w-6xl'
+            : 'max-w-5xl';
+        const imgColSpan = useWideLayout ? 'lg:col-span-4' : 'lg:col-span-5';
+        const tableColSpan = useWideLayout ? 'lg:col-span-8' : 'lg:col-span-7';
 
         return (
         <div className="fixed inset-0 z-50 bg-indigo-950/35 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-hidden">
@@ -959,7 +960,7 @@ export function ModelOrderPage({
             )}
 
             {/* Auto-Fitted Main Grid: Left IMAGE | Right Adaptive Entry Table */}
-            <div className="p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch min-h-0 flex-1 overflow-hidden">
+            <div className="p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch min-h-0 flex-1 overflow-y-auto">
               {/* Left IMAGE Panel */}
               <div className={`${imgColSpan} flex flex-col rounded-2xl border border-indigo-200 bg-indigo-50/30 overflow-hidden min-h-0`}>
                 <div className="shrink-0 px-3 py-1.5 bg-indigo-50 border-b border-indigo-100 text-center text-xs font-bold text-rose-600 tracking-wider">
@@ -978,19 +979,28 @@ export function ModelOrderPage({
 
               {/* Right Structured Entry Grid */}
               <div className={`${tableColSpan} flex flex-col border border-indigo-200 rounded-2xl overflow-hidden bg-white min-h-0`}>
-                {/* COLOUR Row (supports single auto-select AND multi-colour toggle from Master) */}
-                <div className="shrink-0 grid grid-cols-12 border-b border-indigo-100 bg-amber-50/50">
-                  <div className="col-span-4 px-3 py-2 font-bold text-xs uppercase tracking-wider text-indigo-900 border-r border-indigo-100 flex flex-col justify-center gap-0.5">
-                    <span>COLOUR</span>
-                    {popupMasterColours.length > 0 && (
-                      <span className="text-[11px] font-semibold normal-case tracking-normal text-purple-700 leading-tight">
-                        {popupMasterColours.length === 1
-                          ? 'Single colour auto-selected'
-                          : `${popupMasterColours.length} colours — select one or multiple`}
+                {/* COLOUR Section (full-width compact layout so even 22+ colours leave full room for SIZE & QTY) */}
+                <div className="shrink-0 border-b border-indigo-100 bg-amber-50/50 p-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-xs uppercase tracking-wider text-indigo-900">
+                        COLOUR
                       </span>
-                    )}
+                      {popupMasterColours.length > 0 && (
+                        <span className="text-[11px] font-semibold text-purple-700">
+                          {popupMasterColours.length === 1
+                            ? 'Single colour auto-selected'
+                            : `${popupMasterColours.length} colours — select one or multiple`}
+                        </span>
+                      )}
+                      {activePopupColours.length > 1 && (
+                        <span className="text-[11px] font-bold text-indigo-800 bg-indigo-100 border border-indigo-200 rounded-md px-2 py-0.5">
+                          {activePopupColours.length} selected · same qty for all
+                        </span>
+                      )}
+                    </div>
                     {popupMasterColours.length > 1 && (
-                      <div className="flex items-center gap-2 pt-0.5 normal-case tracking-normal">
+                      <div className="flex items-center gap-2.5">
                         <button
                           type="button"
                           onClick={() =>
@@ -1012,88 +1022,85 @@ export function ModelOrderPage({
                       </div>
                     )}
                   </div>
-                  <div className="col-span-8 p-2 space-y-1.5">
-                    {popupMasterColours.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {popupMasterColours.map((col) => {
-                          const isSelected = popupSelectedColours.includes(col);
-                          const isAlreadyAdded = alreadyAddedColoursForModel.has(col);
-                          return (
-                            <button
-                              key={col}
-                              type="button"
-                              onClick={() => toggleMasterColour(col)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold uppercase border transition-all cursor-pointer ${
-                                isSelected
-                                  ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs'
-                                  : isAlreadyAdded
-                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                                    : 'bg-white text-indigo-900 border-amber-300 hover:bg-amber-100'
-                              }`}
-                              title={
-                                isAlreadyAdded
-                                  ? `${col} already added for ${popupModel}`
-                                  : `Click to toggle ${col}`
-                              }
-                            >
-                              {isSelected && <Check className="w-3 h-3 shrink-0" />}
-                              <span>{col}</span>
-                              {!isSelected && isAlreadyAdded && (
-                                <Check className="w-3 h-3 text-emerald-600 shrink-0" />
-                              )}
-                            </button>
+
+                  {popupMasterColours.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-0.5">
+                      {popupMasterColours.map((col) => {
+                        const isSelected = popupSelectedColours.includes(col);
+                        const isAlreadyAdded = alreadyAddedColoursForModel.has(col);
+                        return (
+                          <button
+                            key={col}
+                            type="button"
+                            onClick={() => toggleMasterColour(col)}
+                            className={`inline-flex items-center gap-1 rounded-md font-bold uppercase border transition-all cursor-pointer ${
+                              hasManyColours ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1 text-xs'
+                            } ${
+                              isSelected
+                                ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs'
+                                : isAlreadyAdded
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                                  : 'bg-white text-indigo-900 border-amber-300 hover:bg-amber-100'
+                            }`}
+                            title={
+                              isAlreadyAdded
+                                ? `${col} already added for ${popupModel}`
+                                : `Click to toggle ${col}`
+                            }
+                          >
+                            {isSelected && <Check className="w-3 h-3 shrink-0" />}
+                            <span>{col}</span>
+                            {!isSelected && isAlreadyAdded && (
+                              <Check className="w-3 h-3 text-emerald-600 shrink-0" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <input
+                    ref={colourInputRef}
+                    type="text"
+                    value={popupColour}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setPopupColour(val);
+                      setPopupSavedNotice('');
+                      const parts = val
+                        .split(',')
+                        .map((c) => c.trim().toUpperCase())
+                        .filter(Boolean);
+                      const matched = parts.filter((c) => popupMasterColours.includes(c));
+                      if (matched.length > 0) {
+                        setPopupSelectedColours(matched);
+                        const resolved = resolveMasterSizesForColours(popupModel, matched);
+                        if (resolved) {
+                          setPopupSizeName(resolved.sizeName);
+                          const isExistingGroup = activeSizes.some(
+                            (sg) => sg.sizeName === resolved.sizeName
                           );
-                        })}
-                      </div>
-                    )}
-                    {activePopupColours.length > 1 && (
-                      <div className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1">
-                        {activePopupColours.length} colours selected — the same qty will apply to all selected colours.
-                      </div>
-                    )}
-                    <input
-                      ref={colourInputRef}
-                      type="text"
-                      value={popupColour}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setPopupColour(val);
-                        setPopupSavedNotice('');
-                        const parts = val
-                          .split(',')
-                          .map((c) => c.trim().toUpperCase())
-                          .filter(Boolean);
-                        const matched = parts.filter((c) => popupMasterColours.includes(c));
-                        if (matched.length > 0) {
-                          setPopupSelectedColours(matched);
-                          const resolved = resolveMasterSizesForColours(popupModel, matched);
-                          if (resolved) {
-                            setPopupSizeName(resolved.sizeName);
-                            const isExistingGroup = activeSizes.some(
-                              (sg) => sg.sizeName === resolved.sizeName
-                            );
-                            setPopupMasterSizeLabel(isExistingGroup ? '' : resolved.sizeName);
-                            setPopupSizeQtys((prev) => {
-                              const qtyMap = new Map<string, number>();
-                              for (const row of prev) qtyMap.set(row.size, row.qty);
-                              return resolved.sizeList.map((sz) => ({
-                                size: sz,
-                                qty: qtyMap.get(sz) ?? 0,
-                              }));
-                            });
-                          }
-                        } else {
-                          setPopupSelectedColours([]);
+                          setPopupMasterSizeLabel(isExistingGroup ? '' : resolved.sizeName);
+                          setPopupSizeQtys((prev) => {
+                            const qtyMap = new Map<string, number>();
+                            for (const row of prev) qtyMap.set(row.size, row.qty);
+                            return resolved.sizeList.map((sz) => ({
+                              size: sz,
+                              qty: qtyMap.get(sz) ?? 0,
+                            }));
+                          });
                         }
-                      }}
-                      placeholder={
-                        popupMasterColours.length > 0
-                          ? 'Click colour(s) above or type (comma for multi)'
-                          : 'TYPE COLOUR (comma for multi)'
+                      } else {
+                        setPopupSelectedColours([]);
                       }
-                      className="w-full px-3 py-1 rounded-lg border border-amber-200 bg-white text-sm font-bold uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-300"
-                    />
-                  </div>
+                    }}
+                    placeholder={
+                      popupMasterColours.length > 0
+                        ? 'Click colour(s) above or type (comma for multi)'
+                        : 'TYPE COLOUR (comma for multi)'
+                    }
+                    className="w-full px-3 py-1 rounded-lg border border-amber-200 bg-white text-xs sm:text-sm font-bold uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                  />
                 </div>
 
                 {/* SIZE NAME Row */}
