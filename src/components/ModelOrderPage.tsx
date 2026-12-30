@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
+  Check,
   CheckCircle2,
   ClipboardList,
   Mail,
@@ -85,12 +86,14 @@ export function ModelOrderPage({
   const [popupModel, setPopupModel] = useState('');
   const [popupCategory, setPopupCategory] = useState('');
   const [popupColour, setPopupColour] = useState('');
+  const [popupSelectedColours, setPopupSelectedColours] = useState<string[]>([]);
   const [popupMasterColours, setPopupMasterColours] = useState<string[]>([]);
   const [popupSizeName, setPopupSizeName] = useState('');
   const [popupMasterSizeLabel, setPopupMasterSizeLabel] = useState('');
   const [popupSizeQtys, setPopupSizeQtys] = useState<SizeQty[]>([]);
   const [quickFillQty, setQuickFillQty] = useState('');
   const [popupError, setPopupError] = useState('');
+  const [popupSavedNotice, setPopupSavedNotice] = useState('');
 
   const addModelInputRef = useRef<HTMLInputElement>(null);
   const colourInputRef = useRef<HTMLInputElement>(null);
@@ -112,15 +115,18 @@ export function ModelOrderPage({
     return map;
   }, [master]);
 
-  // Extract unique sorted sizes for a given model + colour from Master
-  const resolveMasterSizes = useCallback(
-    (modelCode: string, selectedColour: string): { sizeName: string; sizeList: string[] } | null => {
+  // Extract unique sorted sizes for one or multiple selected colours of a model from Master
+  const resolveMasterSizesForColours = useCallback(
+    (modelCode: string, selectedColours: string[]): { sizeName: string; sizeList: string[] } | null => {
       const cleanModel = modelCode.trim().toUpperCase();
-      const cleanColour = selectedColour.trim().toUpperCase();
+      const upperColours = new Set(
+        selectedColours.map((c) => c.trim().toUpperCase()).filter(Boolean)
+      );
       const modelRows = masterByModel.get(cleanModel) || [];
-      const matches = cleanColour
-        ? modelRows.filter((m) => m.colour.trim().toUpperCase() === cleanColour)
-        : modelRows;
+      const matches =
+        upperColours.size > 0
+          ? modelRows.filter((m) => upperColours.has(m.colour.trim().toUpperCase()))
+          : modelRows;
       if (matches.length === 0) return null;
 
       const collected: string[] = [];
@@ -150,7 +156,7 @@ export function ModelOrderPage({
       const sorted = sortSizes(collected);
       if (sorted.length === 0) return null;
 
-      if (!matchedGroupName) {
+      if (!matchedGroupName || upperColours.size > 1) {
         const exactGroup = activeSizes.find((sg) => {
           const gs = sortSizes(sg.sizes);
           return gs.length === sorted.length && gs.every((val, i) => val === sorted[i]);
@@ -169,6 +175,17 @@ export function ModelOrderPage({
     },
     [masterByModel, activeSizes]
   );
+
+  // Colours already added to the current order cart for the currently open popup model
+  const alreadyAddedColoursForModel = useMemo(() => {
+    const cleanModel = popupModel.trim().toUpperCase();
+    if (!cleanModel) return new Set<string>();
+    return new Set(
+      orderItems
+        .filter((item) => item.modelNumber.trim().toUpperCase() === cleanModel)
+        .map((item) => item.colour.trim().toUpperCase())
+    );
+  }, [orderItems, popupModel]);
 
   // Live preview match badge while typing Model Number
   const typedModelMatch = useMemo(() => {
@@ -209,6 +226,19 @@ export function ModelOrderPage({
     [orderItems]
   );
 
+  // Effective colours that will receive the entered quantities
+  const activePopupColours = useMemo(() => {
+    if (popupSelectedColours.length > 0) {
+      return popupSelectedColours;
+    }
+    return popupColour
+      .split(',')
+      .map((c) => c.trim().toUpperCase())
+      .filter(Boolean);
+  }, [popupSelectedColours, popupColour]);
+
+  const popupGrandTotal = popupTotal * Math.max(1, activePopupColours.length);
+
   const loadSizeTemplate = useCallback(
     (selectedName: string) => {
       setPopupSizeName(selectedName);
@@ -223,25 +253,56 @@ export function ModelOrderPage({
     [activeSizes]
   );
 
-  const applyMasterColour = useCallback(
-    (modelCode: string, selectedColour: string, focusQty = false) => {
-      const upper = selectedColour.trim().toUpperCase();
-      setPopupColour(upper);
+  const applyMasterColourSelection = useCallback(
+    (modelCode: string, nextColours: string[], focusQty = false) => {
+      const uniqueNext = Array.from(
+        new Set(nextColours.map((c) => c.trim().toUpperCase()).filter(Boolean))
+      );
+      setPopupSelectedColours(uniqueNext);
+      setPopupColour(uniqueNext.join(', '));
       setPopupError('');
-      const resolved = resolveMasterSizes(modelCode, upper);
+      setPopupSavedNotice('');
+
+      if (uniqueNext.length === 0) {
+        setPopupSizeName('');
+        setPopupMasterSizeLabel('');
+        setPopupSizeQtys([]);
+        return;
+      }
+
+      const resolved = resolveMasterSizesForColours(modelCode, uniqueNext);
       if (resolved) {
         setPopupSizeName(resolved.sizeName);
         const isExistingGroup = activeSizes.some((sg) => sg.sizeName === resolved.sizeName);
         setPopupMasterSizeLabel(isExistingGroup ? '' : resolved.sizeName);
-        setPopupSizeQtys(resolved.sizeList.map((sz) => ({ size: sz, qty: 0 })));
-        if (focusQty) {
+        // Preserve already typed qty values for matching sizes when toggling multiple colours
+        setPopupSizeQtys((prev) => {
+          const qtyMap = new Map<string, number>();
+          for (const row of prev) {
+            qtyMap.set(row.size, row.qty);
+          }
+          return resolved.sizeList.map((sz) => ({ size: sz, qty: qtyMap.get(sz) ?? 0 }));
+        });
+        if (focusQty && uniqueNext.length === 1) {
           setTimeout(() => {
             firstQtyInputRef.current?.focus();
           }, 40);
         }
       }
     },
-    [resolveMasterSizes, activeSizes]
+    [resolveMasterSizesForColours, activeSizes]
+  );
+
+  const toggleMasterColour = useCallback(
+    (col: string) => {
+      const upper = col.trim().toUpperCase();
+      const exists = popupSelectedColours.includes(upper);
+      const next = exists
+        ? popupSelectedColours.filter((c) => c !== upper)
+        : [...popupSelectedColours, upper];
+      applyMasterColourSelection(popupModel, next, !exists && next.length === 1);
+    },
+    [popupSelectedColours, popupModel, applyMasterColourSelection]
   );
 
   const openModelPopup = useCallback(
@@ -253,6 +314,7 @@ export function ModelOrderPage({
       }
       setPageError('');
       setPopupError('');
+      setPopupSavedNotice('');
       setPopupModel(clean);
       setQuickFillQty('');
       setPopupMasterSizeLabel('');
@@ -269,8 +331,9 @@ export function ModelOrderPage({
       if (masterRows.length > 0) {
         if (uniqueColours.length === 1) {
           const singleCol = uniqueColours[0];
+          setPopupSelectedColours([singleCol]);
           setPopupColour(singleCol);
-          const resolved = resolveMasterSizes(clean, singleCol);
+          const resolved = resolveMasterSizesForColours(clean, [singleCol]);
           if (resolved) {
             setPopupSizeName(resolved.sizeName);
             const isExistingGroup = activeSizes.some((sg) => sg.sizeName === resolved.sizeName);
@@ -291,7 +354,8 @@ export function ModelOrderPage({
         }
 
         if (uniqueColours.length > 1) {
-          // Show all available colours clearly; clicking any colour loads its sizes below
+          // Show all available colours clearly; user can select 1 or multiple colours
+          setPopupSelectedColours([]);
           setPopupColour('');
           setPopupSizeName('');
           setPopupSizeQtys([]);
@@ -300,8 +364,9 @@ export function ModelOrderPage({
         }
 
         // Master row exists without colour specified -> still auto-load sizes
+        setPopupSelectedColours([]);
         setPopupColour('');
-        const resolved = resolveMasterSizes(clean, '');
+        const resolved = resolveMasterSizesForColours(clean, []);
         if (resolved) {
           setPopupSizeName(resolved.sizeName);
           const isExistingGroup = activeSizes.some((sg) => sg.sizeName === resolved.sizeName);
@@ -316,6 +381,7 @@ export function ModelOrderPage({
       }
 
       // Not in Master: default manual entry flow
+      setPopupSelectedColours([]);
       setPopupColour('');
       if (activeSizes.length > 0) {
         const first = activeSizes[0];
@@ -331,7 +397,7 @@ export function ModelOrderPage({
         colourInputRef.current?.focus();
       }, 60);
     },
-    [activeSizes, masterByModel, resolveMasterSizes]
+    [activeSizes, masterByModel, resolveMasterSizesForColours]
   );
 
   const handleAddModelKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -344,10 +410,11 @@ export function ModelOrderPage({
     }
   };
 
-  const buildCurrentPopupItem = (): OrderItem | null => {
+  const buildCurrentPopupItems = useCallback((): OrderItem[] | null => {
     if (!popupModel) return null;
-    if (!popupColour.trim()) {
-      setPopupError('Please enter Colour before adding.');
+    const coloursToSave = activePopupColours;
+    if (coloursToSave.length === 0) {
+      setPopupError('Please select or type at least one Colour before adding.');
       colourInputRef.current?.focus();
       return null;
     }
@@ -360,30 +427,61 @@ export function ModelOrderPage({
       return null;
     }
 
-    return {
-      id: `item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    const baseTs = Date.now();
+    return coloursToSave.map((col, idx) => ({
+      id: `item-${baseTs}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
       modelNumber: popupModel,
       imageUrl: buildModelImageUrl(popupModel),
-      colour: popupColour.trim().toUpperCase(),
+      colour: col,
       sizeName: popupSizeName,
       sizeQtys: popupSizeQtys.map((r) => ({ size: r.size, qty: Number(r.qty) || 0 })),
       totalQty: popupTotal,
-    };
-  };
+    }));
+  }, [popupModel, activePopupColours, popupSizeName, popupSizeQtys, popupTotal]);
 
-  // ADD (F2): adds model item to order and returns focus straight back to ADD MODEL input
+  // ADD COLOUR (F1): saves selected colour(s) and keeps popup open on the SAME model for next colour
+  const handlePopupAddColourF1 = useCallback(() => {
+    const newItems = buildCurrentPopupItems();
+    if (!newItems || newItems.length === 0) return;
+
+    setOrderItems((prev) => [...prev, ...newItems]);
+    setPopupError('');
+    setQuickFillQty('');
+    const savedNames = newItems.map((i) => i.colour).join(', ');
+    const savedQty = newItems.reduce((sum, i) => sum + i.totalQty, 0);
+    setPopupSavedNotice(`Saved ${savedNames} (${savedQty} pcs) — ab next colour select/type karein.`);
+
+    setPopupSelectedColours([]);
+    setPopupColour('');
+    if (popupMasterColours.length > 1) {
+      setPopupSizeName('');
+      setPopupMasterSizeLabel('');
+      setPopupSizeQtys([]);
+    } else {
+      setPopupSizeQtys((prev) => prev.map((r) => ({ ...r, qty: 0 })));
+    }
+
+    setTimeout(() => {
+      colourInputRef.current?.focus();
+    }, 50);
+  }, [buildCurrentPopupItems, popupMasterColours.length]);
+
+  // ADD (F2): adds model item(s) to order and returns focus straight back to ADD MODEL input
   const handlePopupAddF2 = useCallback(() => {
-    const newItem = buildCurrentPopupItem();
-    if (!newItem) return;
+    const newItems = buildCurrentPopupItems();
+    if (!newItems || newItems.length === 0) return;
 
-    setOrderItems((prev) => [...prev, newItem]);
+    setOrderItems((prev) => [...prev, ...newItems]);
     setPopupOpen(false);
     setModelInput('');
+    setPopupSelectedColours([]);
+    setPopupColour('');
+    setPopupSavedNotice('');
     setPopupError('');
     setTimeout(() => {
       addModelInputRef.current?.focus();
     }, 50);
-  }, [popupModel, popupColour, popupSizeName, popupSizeQtys, popupTotal]);
+  }, [buildCurrentPopupItems]);
 
   const submitFullOrder = useCallback(
     async (itemsToSubmit: OrderItem[]) => {
@@ -412,6 +510,8 @@ export function ModelOrderPage({
         setOrderItems([]);
         setPopupOpen(false);
         setModelInput('');
+        setPopupSelectedColours([]);
+        setPopupSavedNotice('');
         setSubmittedReceipt({
           order: data.order,
           emails: data.notifyEmails || [],
@@ -430,13 +530,13 @@ export function ModelOrderPage({
 
   // SUBMIT (F5) from inside popup
   const handlePopupSubmitF5 = useCallback(() => {
-    const hasPopupContent = popupTotal > 0 || popupColour.trim().length > 0;
+    const hasPopupContent = popupTotal > 0 || activePopupColours.length > 0;
     let finalItems = [...orderItems];
 
     if (hasPopupContent) {
-      const currentItem = buildCurrentPopupItem();
-      if (!currentItem) return;
-      finalItems = [...finalItems, currentItem];
+      const currentItems = buildCurrentPopupItems();
+      if (!currentItems) return;
+      finalItems = [...finalItems, ...currentItems];
     }
 
     if (finalItems.length === 0) {
@@ -444,12 +544,15 @@ export function ModelOrderPage({
       return;
     }
     void submitFullOrder(finalItems);
-  }, [orderItems, popupTotal, popupColour, submitFullOrder, popupModel, popupSizeName, popupSizeQtys]);
+  }, [orderItems, popupTotal, activePopupColours.length, buildCurrentPopupItems, submitFullOrder]);
 
-  // Global keyboard shortcuts for F2 and F5 inside popup/order screen
+  // Global keyboard shortcuts for F1, F2, and F5 inside popup/order screen
   useEffect(() => {
     const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'F2' && popupOpen) {
+      if (e.key === 'F1' && popupOpen) {
+        e.preventDefault();
+        handlePopupAddColourF1();
+      } else if (e.key === 'F2' && popupOpen) {
         e.preventDefault();
         handlePopupAddF2();
       } else if (e.key === 'F5') {
@@ -465,7 +568,15 @@ export function ModelOrderPage({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [popupOpen, handlePopupAddF2, handlePopupSubmitF5, orderItems, submittingOrder, submitFullOrder]);
+  }, [
+    popupOpen,
+    handlePopupAddColourF1,
+    handlePopupAddF2,
+    handlePopupSubmitF5,
+    orderItems,
+    submittingOrder,
+    submitFullOrder,
+  ]);
 
   const applyQuickFill = () => {
     const val = Math.max(0, Number(quickFillQty) || 0);
@@ -797,6 +908,23 @@ export function ModelOrderPage({
               </button>
             </div>
 
+            {popupSavedNotice && (
+              <div className="mx-5 mt-4 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-900 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{popupSavedNotice}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPopupSavedNotice('')}
+                  className="p-0.5 rounded hover:bg-emerald-100 cursor-pointer"
+                  aria-label="Dismiss"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
             {popupError && (
               <div className="mx-5 mt-4 rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-bold text-rose-800">
                 {popupError}
@@ -823,36 +951,77 @@ export function ModelOrderPage({
 
               {/* Right Structured Entry Grid */}
               <div className="md:col-span-7 flex flex-col border border-indigo-200 rounded-xl overflow-hidden bg-white">
-                {/* COLOUR Row (shows Master colour buttons when available) */}
+                {/* COLOUR Row (supports single auto-select AND multi-colour toggle from Master) */}
                 <div className="grid grid-cols-12 border-b border-indigo-100 bg-amber-50/50">
-                  <div className="col-span-5 px-4 py-2.5 font-bold text-xs uppercase tracking-wider text-indigo-900 border-r border-indigo-100 flex flex-col justify-center gap-0.5">
+                  <div className="col-span-5 px-4 py-2.5 font-bold text-xs uppercase tracking-wider text-indigo-900 border-r border-indigo-100 flex flex-col justify-center gap-1">
                     <span>COLOUR</span>
                     {popupMasterColours.length > 0 && (
                       <span className="text-[10px] font-semibold normal-case tracking-normal text-purple-700">
-                        {popupMasterColours.length} from Master — click colour
+                        {popupMasterColours.length === 1
+                          ? 'Single colour auto-selected'
+                          : `${popupMasterColours.length} colours — 1 ya multiple select karein`}
                       </span>
+                    )}
+                    {popupMasterColours.length > 1 && (
+                      <div className="flex items-center gap-2 pt-0.5 normal-case tracking-normal">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            applyMasterColourSelection(popupModel, popupMasterColours, false)
+                          }
+                          className="text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                        >
+                          Select All
+                        </button>
+                        {popupSelectedColours.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => applyMasterColourSelection(popupModel, [], false)}
+                            className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                   <div className="col-span-7 p-2 space-y-2">
                     {popupMasterColours.length > 0 && (
                       <div className="flex flex-wrap gap-1.5">
                         {popupMasterColours.map((col) => {
-                          const isSelected = popupColour.trim().toUpperCase() === col;
+                          const isSelected = popupSelectedColours.includes(col);
+                          const isAlreadyAdded = alreadyAddedColoursForModel.has(col);
                           return (
                             <button
                               key={col}
                               type="button"
-                              onClick={() => applyMasterColour(popupModel, col, true)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase border transition-all cursor-pointer ${
+                              onClick={() => toggleMasterColour(col)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold uppercase border transition-all cursor-pointer ${
                                 isSelected
                                   ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs'
-                                  : 'bg-white text-indigo-900 border-amber-300 hover:bg-amber-100'
+                                  : isAlreadyAdded
+                                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                                    : 'bg-white text-indigo-900 border-amber-300 hover:bg-amber-100'
                               }`}
+                              title={
+                                isAlreadyAdded
+                                  ? `${col} already added for ${popupModel}`
+                                  : `Click to toggle ${col}`
+                              }
                             >
-                              {col}
+                              {isSelected && <Check className="w-3 h-3 shrink-0" />}
+                              <span>{col}</span>
+                              {!isSelected && isAlreadyAdded && (
+                                <Check className="w-3 h-3 text-emerald-600 shrink-0" />
+                              )}
                             </button>
                           );
                         })}
+                      </div>
+                    )}
+                    {activePopupColours.length > 1 && (
+                      <div className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1">
+                        {activePopupColours.length} colours selected — size qty sab colour me same save hogi.
                       </div>
                     )}
                     <input
@@ -862,17 +1031,38 @@ export function ModelOrderPage({
                       onChange={(e) => {
                         const val = e.target.value;
                         setPopupColour(val);
-                        const match = popupMasterColours.find(
-                          (c) => c === val.trim().toUpperCase()
-                        );
-                        if (match) {
-                          applyMasterColour(popupModel, match, false);
+                        setPopupSavedNotice('');
+                        const parts = val
+                          .split(',')
+                          .map((c) => c.trim().toUpperCase())
+                          .filter(Boolean);
+                        const matched = parts.filter((c) => popupMasterColours.includes(c));
+                        if (matched.length > 0) {
+                          setPopupSelectedColours(matched);
+                          const resolved = resolveMasterSizesForColours(popupModel, matched);
+                          if (resolved) {
+                            setPopupSizeName(resolved.sizeName);
+                            const isExistingGroup = activeSizes.some(
+                              (sg) => sg.sizeName === resolved.sizeName
+                            );
+                            setPopupMasterSizeLabel(isExistingGroup ? '' : resolved.sizeName);
+                            setPopupSizeQtys((prev) => {
+                              const qtyMap = new Map<string, number>();
+                              for (const row of prev) qtyMap.set(row.size, row.qty);
+                              return resolved.sizeList.map((sz) => ({
+                                size: sz,
+                                qty: qtyMap.get(sz) ?? 0,
+                              }));
+                            });
+                          }
+                        } else {
+                          setPopupSelectedColours([]);
                         }
                       }}
                       placeholder={
                         popupMasterColours.length > 0
-                          ? 'Click colour above or type manually'
-                          : 'MANUALLY TYPE COLOUR'
+                          ? 'Click colour(s) above or type (comma for multi)'
+                          : 'TYPE COLOUR (comma for multi)'
                       }
                       className="w-full px-3 py-1.5 rounded-lg border border-amber-200 bg-white text-sm font-bold uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-300"
                     />
@@ -941,7 +1131,7 @@ export function ModelOrderPage({
                   {popupSizeQtys.length === 0 ? (
                     <div className="py-8 text-center text-xs text-slate-500 px-4">
                       {popupMasterColours.length > 1 && !popupColour
-                        ? 'Upar diye gaye Colour par click karein — us colour ki sizes neeche aa jayengi.'
+                        ? 'Upar diye gaye 1 ya multiple Colour par click karein — unki sizes neeche aa jayengi.'
                         : 'Select a Size Name above to populate sorted size rows.'}
                     </div>
                   ) : (
@@ -978,22 +1168,32 @@ export function ModelOrderPage({
 
                 {/* TOTAL Row */}
                 <div className="grid grid-cols-12 bg-gradient-to-r from-amber-50/70 to-orange-50/70 border-t border-indigo-200 font-bold text-indigo-900 mt-auto">
-                  <div className="col-span-6 py-2.5 px-4 text-center border-r border-indigo-100">
-                    TOTAL
+                  <div className="col-span-6 py-2.5 px-4 text-center border-r border-indigo-100 text-xs sm:text-sm flex items-center justify-center">
+                    {activePopupColours.length > 1
+                      ? `TOTAL (${activePopupColours.length} Colours × ${popupTotal})`
+                      : 'TOTAL'}
                   </div>
                   <div className="col-span-6 py-2.5 px-4 text-center font-mono text-lg text-indigo-900 tabular-nums">
-                    {popupTotal}
+                    {popupGrandTotal}
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Bottom Action Bar: ADD F2 | SUBMIT F5 */}
-            <div className="px-5 py-4 bg-indigo-50/50 border-t border-indigo-100 grid grid-cols-2 gap-4">
+            {/* Bottom Action Bar: ADD COLOUR (F1) | ADD (F2) | SUBMIT (F5) */}
+            <div className="px-5 py-4 bg-indigo-50/50 border-t border-indigo-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={handlePopupAddColourF1}
+                className="py-3 px-4 rounded-xl font-bold text-sm text-amber-900 bg-gradient-to-r from-amber-100 to-orange-100 hover:from-amber-200 hover:to-orange-200 border border-amber-200 shadow-xs cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
+              >
+                <Plus className="w-4 h-4" />
+                <span>ADD COLOUR (F1)</span>
+              </button>
               <button
                 type="button"
                 onClick={handlePopupAddF2}
-                className="py-3 px-6 rounded-xl font-bold text-sm text-indigo-900 bg-gradient-to-r from-indigo-100 to-blue-100 hover:from-indigo-200 hover:to-blue-200 border border-indigo-200 shadow-xs cursor-pointer flex items-center justify-center gap-2"
+                className="py-3 px-4 rounded-xl font-bold text-sm text-indigo-900 bg-gradient-to-r from-indigo-100 to-blue-100 hover:from-indigo-200 hover:to-blue-200 border border-indigo-200 shadow-xs cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
               >
                 <Plus className="w-4 h-4" />
                 <span>ADD (F2)</span>
@@ -1002,7 +1202,7 @@ export function ModelOrderPage({
                 type="button"
                 disabled={submittingOrder}
                 onClick={handlePopupSubmitF5}
-                className="py-3 px-6 rounded-xl font-bold text-sm text-emerald-900 bg-gradient-to-r from-emerald-100 to-teal-100 hover:from-emerald-200 hover:to-teal-200 border border-emerald-200 shadow-xs cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                className="py-3 px-4 rounded-xl font-bold text-sm text-emerald-900 bg-gradient-to-r from-emerald-100 to-teal-100 hover:from-emerald-200 hover:to-teal-200 border border-emerald-200 shadow-xs cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60 whitespace-nowrap"
               >
                 <Send className="w-4 h-4" />
                 <span>{submittingOrder ? 'SUBMITTING...' : 'SUBMIT (F5)'}</span>
