@@ -463,7 +463,10 @@ function normalizeTimestamp(raw: unknown): number {
   return Date.now();
 }
 
-async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolean; message: string }> {
+async function pullFromGoogleSheet(
+  db: AppDatabase,
+  options?: { skipMaster?: boolean }
+): Promise<{ ok: boolean; message: string }> {
   const url = getEffectiveScriptUrl(db);
   if (!url) {
     return { ok: false, message: 'Google Script URL not configured' };
@@ -471,9 +474,10 @@ async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolean; mess
 
   try {
     const separator = url.includes('?') ? '&' : '?';
-    const response = await fetch(`${url}${separator}action=getAll`, {
+    const skipParam = options?.skipMaster ? '&skipMaster=1' : '';
+    const response = await fetch(`${url}${separator}action=getAll${skipParam}`, {
       redirect: 'follow',
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(options?.skipMaster ? 8000 : 20000),
     });
     const text = await response.text();
     const parsed = JSON.parse(text);
@@ -547,13 +551,16 @@ async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolean; mess
   }
 }
 
-async function ensureFreshDb(force = false): Promise<AppDatabase> {
+async function ensureFreshDb(
+  force = false,
+  options?: { skipMaster?: boolean }
+): Promise<AppDatabase> {
   const db = loadDatabase();
   const url = getEffectiveScriptUrl(db);
   if (url) {
     const age = Date.now() - lastSheetHydrateAt;
-    if (force || lastSheetHydrateAt === 0 || age > 4000) {
-      await pullFromGoogleSheet(db);
+    if (force || lastSheetHydrateAt === 0 || age > 20000) {
+      await pullFromGoogleSheet(db, options);
     }
   }
   return db;
@@ -726,7 +733,7 @@ app.get('/api/health', (_req, res) => {
 app.get(
   '/api/public-branding',
   wrap(async (_req, res) => {
-    const db = await ensureFreshDb();
+    const db = await ensureFreshDb(false, { skipMaster: true });
     res.json({
       loginPhotoUrl: db.settings.loginPhotoUrl || '',
       backgroundPhotoUrl: db.settings.backgroundPhotoUrl || '',
@@ -738,12 +745,17 @@ app.post(
   '/api/auth/login',
   wrap(async (req, res) => {
     const { userId, password } = (req.body || {}) as { userId?: string; password?: string };
-    const db = await ensureFreshDb();
-    const matched = db.credentials.find(
-      (c) =>
-        c.userId.trim().toLowerCase() === String(userId || '').trim().toLowerCase() &&
-        c.password === String(password || '')
-    );
+    const cleanUserId = String(userId || '').trim().toLowerCase();
+    const cleanPass = String(password || '');
+    const findMatch = (list: Credential[]) =>
+      list.find((c) => c.userId.trim().toLowerCase() === cleanUserId && c.password === cleanPass);
+
+    const db = loadDatabase();
+    let matched = findMatch(db.credentials || []);
+    if (!matched && getEffectiveScriptUrl(db)) {
+      await pullFromGoogleSheet(db, { skipMaster: true });
+      matched = findMatch(db.credentials || []);
+    }
 
     if (!matched) {
       res.status(401).json({ ok: false, error: 'Invalid User ID or Password' });

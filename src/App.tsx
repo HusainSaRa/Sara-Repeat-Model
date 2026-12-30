@@ -149,7 +149,7 @@ export default function App() {
   const refreshFreshState = useCallback(() => fetchState(true), [fetchState]);
 
   useEffect(() => {
-    void fetchState(true);
+    void fetchState(false);
   }, [fetchState]);
 
   // Enforce Store restriction: Store can access Model Order and view Reports only

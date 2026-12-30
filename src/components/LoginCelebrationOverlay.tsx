@@ -8,10 +8,10 @@ interface LoginCelebrationOverlayProps {
 }
 
 const WELCOME_LOGO_SRC = '/assets/aistudio/WhatsApp_Image_2026-12-09_at_3.37.23_PM_7979aeec.jpeg';
-const DURATION_MS = 3000;
+const DURATION_MS = 1000;
 
 export function LoginCelebrationOverlay({ user, onComplete }: LoginCelebrationOverlayProps) {
-  const [secondsLeft, setSecondsLeft] = useState(3);
+  const [secondsLeft, setSecondsLeft] = useState(1);
   const [imgError, setImgError] = useState(false);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
@@ -36,15 +36,16 @@ export function LoginCelebrationOverlay({ user, onComplete }: LoginCelebrationOv
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.25 }}
+      transition={{ duration: 0.2 }}
+      onClick={() => onCompleteRef.current()}
       role="dialog"
       aria-modal="true"
       aria-label="Welcome screen"
-      className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-gradient-to-br from-indigo-50 via-violet-50 to-teal-50 text-indigo-900 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-gradient-to-br from-indigo-50 via-violet-50 to-teal-50 text-indigo-900 overflow-y-auto cursor-pointer"
     >
       {/* Top-Right Corner Countdown */}
-      <div className="fixed top-5 right-6 z-20 text-sm font-mono font-semibold tabular-nums text-indigo-500">
-        {secondsLeft}s
+      <div className="fixed top-5 right-6 z-20 text-xs font-mono font-semibold tabular-nums text-indigo-500">
+        {secondsLeft}s &middot; Tap to skip
       </div>
 
       <motion.div

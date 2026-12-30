@@ -105,15 +105,18 @@ function doGet(e) {
           status: String(r[4] || 'ACTIVE') === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
         }));
 
-      const master = readRows(SHEETS.MASTER)
-        .filter(r => r[0] || r[3])
-        .map(r => ({
-          id: String(r[0] || Utilities.getUuid()),
-          category: String(r[2] || ''),
-          model: String(r[3] || '').toUpperCase(),
-          colour: String(r[4] || '').toUpperCase(),
-          size: String(r[5] || '').toUpperCase(),
-        }));
+      const skipMaster = e && e.parameter && e.parameter.skipMaster === '1';
+      const master = skipMaster
+        ? null
+        : readRows(SHEETS.MASTER)
+            .filter(r => r[0] || r[3])
+            .map(r => ({
+              id: String(r[0] || Utilities.getUuid()),
+              category: String(r[2] || ''),
+              model: String(r[3] || '').toUpperCase(),
+              colour: String(r[4] || '').toUpperCase(),
+              size: String(r[5] || '').toUpperCase(),
+            }));
 
       const itemRows = readRows(SHEETS.ORDER_ITEMS);
       const itemsByOrder = {};
@@ -165,25 +168,29 @@ function doGet(e) {
       const settingsMap = {};
       settingRows.forEach(r => { settingsMap[String(r[0])] = String(r[1] || ''); });
 
+      const responseData = {
+        credentials,
+        shops,
+        sizes,
+        orders,
+        settings: {
+          notifyEmail1: settingsMap.notifyEmail1 || '',
+          notifyEmail2: settingsMap.notifyEmail2 || '',
+          notifyEmail3: settingsMap.notifyEmail3 || '',
+          notifyEmail4: settingsMap.notifyEmail4 || '',
+          notifyEmail5: settingsMap.notifyEmail5 || '',
+          emailWebhookUrl: settingsMap.emailWebhookUrl || settingsMap.whatsappWebhookUrl || '',
+          loginPhotoUrl: settingsMap.loginPhotoUrl || '',
+          backgroundPhotoUrl: settingsMap.backgroundPhotoUrl || '',
+        }
+      };
+      if (!skipMaster) {
+        responseData.master = master;
+      }
+
       return ContentService.createTextOutput(JSON.stringify({
         ok: true,
-        data: {
-          credentials,
-          shops,
-          sizes,
-          master,
-          orders,
-          settings: {
-            notifyEmail1: settingsMap.notifyEmail1 || '',
-            notifyEmail2: settingsMap.notifyEmail2 || '',
-            notifyEmail3: settingsMap.notifyEmail3 || '',
-            notifyEmail4: settingsMap.notifyEmail4 || '',
-            notifyEmail5: settingsMap.notifyEmail5 || '',
-            emailWebhookUrl: settingsMap.emailWebhookUrl || settingsMap.whatsappWebhookUrl || '',
-            loginPhotoUrl: settingsMap.loginPhotoUrl || '',
-            backgroundPhotoUrl: settingsMap.backgroundPhotoUrl || '',
-          }
-        }
+        data: responseData
       })).setMimeType(ContentService.MimeType.JSON);
     }
 

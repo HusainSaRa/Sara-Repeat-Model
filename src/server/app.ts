@@ -352,7 +352,10 @@ function normalizeTimestamp(raw: unknown): number {
   return Date.now();
 }
 
-export async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolean; message: string }> {
+export async function pullFromGoogleSheet(
+  db: AppDatabase,
+  options?: { skipMaster?: boolean }
+): Promise<{ ok: boolean; message: string }> {
   const url = getEffectiveScriptUrl(db);
   if (!url) {
     return { ok: false, message: 'Google Script URL not configured' };
@@ -360,9 +363,10 @@ export async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolea
 
   try {
     const separator = url.includes('?') ? '&' : '?';
-    const response = await fetch(`${url}${separator}action=getAll`, {
+    const skipParam = options?.skipMaster ? '&skipMaster=1' : '';
+    const response = await fetch(`${url}${separator}action=getAll${skipParam}`, {
       redirect: 'follow',
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(options?.skipMaster ? 8000 : 20000),
     });
     const text = await response.text();
     const parsed = JSON.parse(text);
@@ -436,13 +440,16 @@ export async function pullFromGoogleSheet(db: AppDatabase): Promise<{ ok: boolea
   }
 }
 
-async function ensureFreshDbForServerless(force = false): Promise<AppDatabase> {
+async function ensureFreshDbForServerless(
+  force = false,
+  options?: { skipMaster?: boolean }
+): Promise<AppDatabase> {
   const db = loadDatabase();
   const url = getEffectiveScriptUrl(db);
   if (IS_SERVERLESS && url) {
     const age = Date.now() - lastSheetHydrateAt;
-    if (force || lastSheetHydrateAt === 0 || age > 4000) {
-      await pullFromGoogleSheet(db);
+    if (force || lastSheetHydrateAt === 0 || age > 20000) {
+      await pullFromGoogleSheet(db, options);
     }
   }
   return db;
@@ -622,7 +629,7 @@ export function createApp() {
 
   app.get('/api/public-branding', async (_req, res, next) => {
     try {
-      const db = await ensureFreshDbForServerless();
+      const db = await ensureFreshDbForServerless(false, { skipMaster: true });
       res.json({
         loginPhotoUrl: db.settings.loginPhotoUrl || '',
         backgroundPhotoUrl: db.settings.backgroundPhotoUrl || '',
@@ -635,12 +642,18 @@ export function createApp() {
   app.post('/api/auth/login', async (req, res, next) => {
     try {
       const { userId, password } = (req.body || {}) as { userId?: string; password?: string };
-      const db = await ensureFreshDbForServerless();
-      const matched = db.credentials.find(
-        (c) =>
-          c.userId.trim().toLowerCase() === String(userId || '').trim().toLowerCase() &&
-          c.password === String(password || '')
-      );
+      const cleanUserId = String(userId || '').trim().toLowerCase();
+      const cleanPass = String(password || '');
+      const findMatch = (list: Credential[]) =>
+        list.find((c) => c.userId.trim().toLowerCase() === cleanUserId && c.password === cleanPass);
+
+      const db = loadDatabase();
+      let matched = findMatch(db.credentials || []);
+      // Only hit Google Sheet (with skipMaster=1) if local cache had no match yet
+      if (!matched && IS_SERVERLESS && getEffectiveScriptUrl(db)) {
+        await pullFromGoogleSheet(db, { skipMaster: true });
+        matched = findMatch(db.credentials || []);
+      }
 
       if (!matched) {
         res.status(401).json({ ok: false, error: 'Invalid User ID or Password' });
