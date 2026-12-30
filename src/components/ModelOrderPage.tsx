@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Check,
   CheckCircle2,
@@ -902,9 +903,9 @@ export function ModelOrderPage({
         const imgColSpan = useWideLayout ? 'lg:col-span-4' : 'lg:col-span-5';
         const tableColSpan = useWideLayout ? 'lg:col-span-8' : 'lg:col-span-7';
 
-        return (
-        <div className="fixed inset-0 z-50 bg-indigo-950/35 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-hidden">
-          <div className={`w-full ${modalWidthClass} max-h-[96vh] bg-white rounded-2xl shadow-2xl border border-indigo-200 flex flex-col overflow-hidden`}>
+        const popupContent = (
+        <div className="fixed inset-0 z-[100] bg-gradient-to-br from-indigo-50 via-violet-50 to-purple-50 flex items-center justify-center p-2 sm:p-3 overflow-hidden">
+          <div className={`w-full ${modalWidthClass} max-h-[97dvh] bg-white rounded-2xl shadow-2xl border border-indigo-200 flex flex-col overflow-hidden`}>
             {/* Pinned Popup Top Bar */}
             <div className="shrink-0 px-4 sm:px-5 py-2.5 sm:py-3 bg-gradient-to-r from-indigo-100 via-violet-100 to-fuchsia-100 text-indigo-900 border-b border-indigo-200 flex items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -1278,6 +1279,7 @@ export function ModelOrderPage({
           </div>
         </div>
         );
+        return typeof document !== 'undefined' ? createPortal(popupContent, document.body) : popupContent;
       })()}
     </div>
   );
