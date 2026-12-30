@@ -449,7 +449,7 @@ export function ModelOrderPage({
     setQuickFillQty('');
     const savedNames = newItems.map((i) => i.colour).join(', ');
     const savedQty = newItems.reduce((sum, i) => sum + i.totalQty, 0);
-    setPopupSavedNotice(`Saved ${savedNames} (${savedQty} pcs) — ab next colour select/type karein.`);
+    setPopupSavedNotice(`Saved ${savedNames} (${savedQty} pcs) — select or type the next colour.`);
 
     setPopupSelectedColours([]);
     setPopupColour('');
@@ -879,38 +879,39 @@ export function ModelOrderPage({
         </div>
       </div>
 
-      {/* MODEL POPUP MODAL */}
+      {/* FULL-SCREEN MODEL POPUP MODAL */}
       {popupOpen && (
-        <div className="fixed inset-0 z-50 bg-indigo-900/25 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-4xl bg-white rounded-2xl shadow-xl border border-indigo-200 overflow-hidden my-6">
-            {/* Popup Top Bar */}
-            <div className="px-5 py-3.5 bg-gradient-to-r from-indigo-100 via-violet-100 to-fuchsia-100 text-indigo-900 border-b border-indigo-200 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-slate-50 flex flex-col w-screen h-screen overflow-hidden">
+          <div className="flex-1 flex flex-col min-h-0 bg-white overflow-hidden">
+            {/* Pinned Popup Top Bar */}
+            <div className="shrink-0 px-6 py-4 bg-gradient-to-r from-indigo-100 via-violet-100 to-fuchsia-100 text-indigo-900 border-b border-indigo-200 flex items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="font-mono font-bold text-lg tracking-wide bg-white/85 px-3 py-1 rounded-lg border border-indigo-200">
+                <span className="font-mono font-bold text-xl tracking-wide bg-white/90 px-4 py-1.5 rounded-xl border border-indigo-200 shadow-xs">
                   {popupModel}
                 </span>
                 {popupCategory && (
-                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 border border-purple-200">
+                  <span className="text-sm font-bold px-3 py-1.5 rounded-xl bg-purple-100 text-purple-900 border border-purple-200">
                     {popupCategory}
                   </span>
                 )}
-                <span className="text-xs text-indigo-800">
+                <span className="text-sm font-medium text-indigo-800">
                   Order: <strong className="font-mono text-indigo-900">{nextOrderNumber}</strong>
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setPopupOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-white/60 text-indigo-800 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/80 hover:bg-white border border-indigo-200 text-indigo-900 text-xs font-bold cursor-pointer"
                 aria-label="Close popup"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
+                <span>Close (Esc)</span>
               </button>
             </div>
 
             {popupSavedNotice && (
-              <div className="mx-5 mt-4 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-xs font-bold text-emerald-900 flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5">
+              <div className="shrink-0 mx-6 mt-3 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2.5 text-sm font-bold text-emerald-900 flex items-center justify-between gap-2">
+                <span className="flex items-center gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>{popupSavedNotice}</span>
                 </span>
@@ -920,46 +921,46 @@ export function ModelOrderPage({
                   className="p-0.5 rounded hover:bg-emerald-100 cursor-pointer"
                   aria-label="Dismiss"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               </div>
             )}
 
             {popupError && (
-              <div className="mx-5 mt-4 rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-xs font-bold text-rose-800">
+              <div className="shrink-0 mx-6 mt-3 rounded-xl bg-rose-50 border border-rose-200 px-4 py-2.5 text-sm font-bold text-rose-800">
                 {popupError}
               </div>
             )}
 
-            {/* Main Grid matching screenshot: Left IMAGE | Right Spreadsheet Table */}
-            <div className="p-5 grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
+            {/* Full-Screen Main Grid: Left IMAGE | Right Spreadsheet Table */}
+            <div className="flex-1 min-h-0 overflow-y-auto p-5 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
               {/* Left IMAGE Panel */}
-              <div className="md:col-span-5 flex flex-col rounded-xl border border-indigo-200 bg-indigo-50/30 overflow-hidden">
-                <div className="px-3 py-2 bg-indigo-50 border-b border-indigo-100 text-center text-xs font-bold text-rose-500 tracking-wider">
+              <div className="lg:col-span-5 flex flex-col rounded-2xl border border-indigo-200 bg-indigo-50/30 overflow-hidden min-h-[320px]">
+                <div className="shrink-0 px-4 py-2.5 bg-indigo-50 border-b border-indigo-100 text-center text-sm font-bold text-rose-600 tracking-wider">
                   IMAGE — {popupModel}
                 </div>
-                <div className="flex-1 min-h-[280px] flex items-center justify-center p-3 bg-white">
+                <div className="flex-1 min-h-[260px] flex items-center justify-center p-4 bg-white">
                   <ModelImage
                     modelNumber={popupModel}
-                    className="w-full h-72 rounded-lg"
+                    className="w-full h-full max-h-[60vh] rounded-xl object-contain"
                   />
                 </div>
-                <div className="px-3 py-2 bg-indigo-50 border-t border-indigo-200 text-[11px] font-mono text-indigo-800 truncate text-center">
+                <div className="shrink-0 px-4 py-2 bg-indigo-50 border-t border-indigo-200 text-xs font-mono text-indigo-800 truncate text-center">
                   {buildModelImageUrl(popupModel)}
                 </div>
               </div>
 
               {/* Right Structured Entry Grid */}
-              <div className="md:col-span-7 flex flex-col border border-indigo-200 rounded-xl overflow-hidden bg-white">
+              <div className="lg:col-span-7 flex flex-col border border-indigo-200 rounded-2xl overflow-hidden bg-white min-h-0">
                 {/* COLOUR Row (supports single auto-select AND multi-colour toggle from Master) */}
-                <div className="grid grid-cols-12 border-b border-indigo-100 bg-amber-50/50">
-                  <div className="col-span-5 px-4 py-2.5 font-bold text-xs uppercase tracking-wider text-indigo-900 border-r border-indigo-100 flex flex-col justify-center gap-1">
+                <div className="shrink-0 grid grid-cols-12 border-b border-indigo-100 bg-amber-50/50">
+                  <div className="col-span-4 px-4 py-3 font-bold text-sm uppercase tracking-wider text-indigo-900 border-r border-indigo-100 flex flex-col justify-center gap-1">
                     <span>COLOUR</span>
                     {popupMasterColours.length > 0 && (
-                      <span className="text-[10px] font-semibold normal-case tracking-normal text-purple-700">
+                      <span className="text-xs font-semibold normal-case tracking-normal text-purple-700">
                         {popupMasterColours.length === 1
                           ? 'Single colour auto-selected'
-                          : `${popupMasterColours.length} colours — 1 ya multiple select karein`}
+                          : `${popupMasterColours.length} colours — select one or multiple`}
                       </span>
                     )}
                     {popupMasterColours.length > 1 && (
@@ -985,9 +986,9 @@ export function ModelOrderPage({
                       </div>
                     )}
                   </div>
-                  <div className="col-span-7 p-2 space-y-2">
+                  <div className="col-span-8 p-3 space-y-2">
                     {popupMasterColours.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
+                      <div className="flex flex-wrap gap-2">
                         {popupMasterColours.map((col) => {
                           const isSelected = popupSelectedColours.includes(col);
                           const isAlreadyAdded = alreadyAddedColoursForModel.has(col);
@@ -996,7 +997,7 @@ export function ModelOrderPage({
                               key={col}
                               type="button"
                               onClick={() => toggleMasterColour(col)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold uppercase border transition-all cursor-pointer ${
+                              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-bold uppercase border transition-all cursor-pointer ${
                                 isSelected
                                   ? 'bg-indigo-600 text-white border-indigo-700 shadow-xs'
                                   : isAlreadyAdded
@@ -1009,10 +1010,10 @@ export function ModelOrderPage({
                                   : `Click to toggle ${col}`
                               }
                             >
-                              {isSelected && <Check className="w-3 h-3 shrink-0" />}
+                              {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
                               <span>{col}</span>
                               {!isSelected && isAlreadyAdded && (
-                                <Check className="w-3 h-3 text-emerald-600 shrink-0" />
+                                <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                               )}
                             </button>
                           );
@@ -1020,8 +1021,8 @@ export function ModelOrderPage({
                       </div>
                     )}
                     {activePopupColours.length > 1 && (
-                      <div className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1">
-                        {activePopupColours.length} colours selected — size qty sab colour me same save hogi.
+                      <div className="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-1.5">
+                        {activePopupColours.length} colours selected — the same qty will apply to all selected colours.
                       </div>
                     )}
                     <input
@@ -1070,11 +1071,11 @@ export function ModelOrderPage({
                 </div>
 
                 {/* SIZE NAME Row */}
-                <div className="grid grid-cols-12 border-b border-indigo-100 bg-sky-50/50">
-                  <div className="col-span-5 px-4 py-2.5 font-bold text-xs uppercase tracking-wider text-indigo-900 border-r border-indigo-100 flex items-center">
+                <div className="shrink-0 grid grid-cols-12 border-b border-indigo-100 bg-sky-50/50">
+                  <div className="col-span-4 px-4 py-3 font-bold text-sm uppercase tracking-wider text-indigo-900 border-r border-indigo-100 flex items-center">
                     SIZE NAME
                   </div>
-                  <div className="col-span-7 p-1.5">
+                  <div className="col-span-8 p-2">
                     <select
                       value={popupSizeName}
                       onChange={(e) => {
@@ -1097,7 +1098,7 @@ export function ModelOrderPage({
                 </div>
 
                 {/* Quick Fill Strip */}
-                <div className="px-4 py-2 bg-indigo-50/60 border-b border-indigo-100 flex items-center justify-between gap-2 text-xs">
+                <div className="shrink-0 px-4 py-2 bg-indigo-50/60 border-b border-indigo-100 flex items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-indigo-800">Quick Fill All Sizes:</span>
                   <div className="flex items-center gap-1.5">
                     <input
@@ -1119,7 +1120,7 @@ export function ModelOrderPage({
                 </div>
 
                 {/* SIZE | QTY Table Header */}
-                <div className="grid grid-cols-12 bg-gradient-to-r from-indigo-50 to-violet-50 text-indigo-900 border-b border-indigo-100 text-xs font-bold uppercase tracking-wider">
+                <div className="shrink-0 grid grid-cols-12 bg-gradient-to-r from-indigo-50 to-violet-50 text-indigo-900 border-b border-indigo-100 text-xs font-bold uppercase tracking-wider">
                   <div className="col-span-6 py-2 px-4 text-center border-r border-indigo-100">
                     SIZE
                   </div>
@@ -1127,11 +1128,11 @@ export function ModelOrderPage({
                 </div>
 
                 {/* Sorted Size Rows */}
-                <div className="divide-y divide-indigo-100/70 max-h-60 overflow-y-auto">
+                <div className="flex-1 min-h-0 divide-y divide-indigo-100/70 overflow-y-auto">
                   {popupSizeQtys.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-slate-500 px-4">
+                    <div className="py-12 text-center text-sm font-medium text-slate-500 px-6">
                       {popupMasterColours.length > 1 && !popupColour
-                        ? 'Upar diye gaye 1 ya multiple Colour par click karein — unki sizes neeche aa jayengi.'
+                        ? 'Click one or more colours above to load their sizes below.'
                         : 'Select a Size Name above to populate sorted size rows.'}
                     </div>
                   ) : (
@@ -1140,10 +1141,10 @@ export function ModelOrderPage({
                         key={row.size}
                         className="grid grid-cols-12 items-center hover:bg-indigo-50/50"
                       >
-                        <div className="col-span-6 py-2 px-4 text-center font-mono font-bold text-sm text-indigo-900 border-r border-indigo-100">
+                        <div className="col-span-6 py-2.5 px-4 text-center font-mono font-bold text-base text-indigo-900 border-r border-indigo-100">
                           {row.size}
                         </div>
-                        <div className="col-span-6 p-1.5 flex justify-center">
+                        <div className="col-span-6 p-2 flex justify-center">
                           <input
                             ref={idx === 0 ? firstQtyInputRef : undefined}
                             type="number"
@@ -1158,7 +1159,7 @@ export function ModelOrderPage({
                                 )
                               );
                             }}
-                            className="w-24 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50/30 text-center font-mono font-bold text-sm text-slate-800 tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
+                            className="w-28 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50/30 text-center font-mono font-bold text-base text-slate-800 tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
                           />
                         </div>
                       </div>
@@ -1167,21 +1168,21 @@ export function ModelOrderPage({
                 </div>
 
                 {/* TOTAL Row */}
-                <div className="grid grid-cols-12 bg-gradient-to-r from-amber-50/70 to-orange-50/70 border-t border-indigo-200 font-bold text-indigo-900 mt-auto">
-                  <div className="col-span-6 py-2.5 px-4 text-center border-r border-indigo-100 text-xs sm:text-sm flex items-center justify-center">
+                <div className="shrink-0 grid grid-cols-12 bg-gradient-to-r from-amber-50/70 to-orange-50/70 border-t border-indigo-200 font-bold text-indigo-900 mt-auto">
+                  <div className="col-span-6 py-3 px-4 text-center border-r border-indigo-100 text-sm flex items-center justify-center">
                     {activePopupColours.length > 1
                       ? `TOTAL (${activePopupColours.length} Colours × ${popupTotal})`
                       : 'TOTAL'}
                   </div>
-                  <div className="col-span-6 py-2.5 px-4 text-center font-mono text-lg text-indigo-900 tabular-nums">
+                  <div className="col-span-6 py-3 px-4 text-center font-mono text-xl text-indigo-900 tabular-nums">
                     {popupGrandTotal}
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Bottom Action Bar: ADD COLOUR (F1) | ADD (F2) | SUBMIT (F5) */}
-            <div className="px-5 py-4 bg-indigo-50/50 border-t border-indigo-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* Pinned Bottom Action Bar: ADD COLOUR (F1) | ADD (F2) | SUBMIT (F5) */}
+            <div className="shrink-0 px-6 py-4 bg-indigo-50/70 border-t border-indigo-200 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button
                 type="button"
                 onClick={handlePopupAddColourF1}
