@@ -69,11 +69,15 @@ export default function App() {
 
   const [db, setDb] = useState<AppDatabase>(EMPTY_DB);
   const [loading, setLoading] = useState(true);
-  const [activePage, setActivePage] = useState<PageKey>('order');
+  const [activePage, setActivePage] = useState<PageKey>(() =>
+    user?.role === 'ADMIN' ? 'reports' : 'order'
+  );
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
-  const [orderPromptTick, setOrderPromptTick] = useState(1);
+  const [orderPromptTick, setOrderPromptTick] = useState(() =>
+    user?.role === 'ADMIN' ? 0 : 1
+  );
   const [cachedLoginPhoto, setCachedLoginPhoto] = useState(() => {
     try {
       return localStorage.getItem(LOGIN_PHOTO_CACHE_KEY) || '';
@@ -200,8 +204,12 @@ export default function App() {
       setCachedLoginPhoto(photoFromLogin);
     }
     setUser(loggedInUser);
-    setActivePage('order');
-    setOrderPromptTick((t) => t + 1);
+    if (loggedInUser.role === 'ADMIN') {
+      setActivePage('reports');
+    } else {
+      setActivePage('order');
+      setOrderPromptTick((t) => t + 1);
+    }
     setShowWelcome(true);
   };
 
