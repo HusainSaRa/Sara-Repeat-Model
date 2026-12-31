@@ -504,9 +504,9 @@ function doPost(e) {
           'Date: ' + matchedOrder.date + '\\n' +
           'Total Qty: ' + matchedOrder.orderQty + '\\n\\n' +
           plainLines + '\\n\\n' +
-          'Thank you for your order, ' + shopPrefixUpper + ' (' + fullShopName + ')!\\n' +
-          'We appreciate your order with Sara Plaza.\\n' +
-          '— Team Sara';
+          'Thanks,\\n' +
+          'Regards from ' + shopPrefixUpper + '\\n' +
+          'Please approve our order and dispatch it as soon as possible.';
 
         const itemCardsHtml = (matchedOrder.items || []).map(function(item, idx) {
           const isNewItem = item.itemType === 'NEW' || isNewOrder;
@@ -642,11 +642,11 @@ function doPost(e) {
                 '</table>' +
                 itemCardsHtml +
                 '<div style="margin-top:20px;padding:16px 18px;border-radius:12px;background:linear-gradient(135deg,#eef2ff 0%,#ecfdf5 100%);background-color:#f8fafc;border:1px solid ' + accentBorder + ';text-align:center;">' +
-                  '<div style="font-size:16px;font-weight:800;color:' + brandColor + ';">Thank You, ' + escHtml(shopPrefixUpper) + (fullShopName.toUpperCase() !== shopPrefixUpper ? ' &mdash; ' + escHtml(fullShopName) : '') + '!</div>' +
-                  '<div style="font-size:12px;color:#475569;margin-top:5px;line-height:1.5;">' +
-                    'Your order <strong style="color:#0f172a;">' + escHtml(matchedOrder.orderNumber) + '</strong> has been received successfully. Thank you for ordering with Sara Plaza!' +
+                  '<div style="font-size:15px;font-weight:800;color:' + brandColor + ';">Thanks,</div>' +
+                  '<div style="font-size:14px;font-weight:800;color:#4338ca;margin-top:3px;">Regards from ' + escHtml(shopPrefixUpper) + '</div>' +
+                  '<div style="font-size:12px;color:#475569;margin-top:6px;line-height:1.5;font-weight:600;">' +
+                    'Please approve our order <strong style="color:#0f172a;">' + escHtml(matchedOrder.orderNumber) + '</strong> and dispatch it as soon as possible.' +
                   '</div>' +
-                  '<div style="font-size:11px;font-weight:700;color:#64748b;margin-top:8px;">&mdash; Team Sara</div>' +
                 '</div>' +
               '</td></tr>' +
             '</table>' +

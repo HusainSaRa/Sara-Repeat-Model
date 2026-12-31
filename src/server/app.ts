@@ -503,7 +503,7 @@ function formatOrderNotificationText(order: Order, shopName?: string): string {
     })
     .join('\n\n------------------------\n\n');
   const title = isNewOrder ? 'Sara New Model Order' : 'Sara Repeat Model Order';
-  return `${title}\nOrder Summary & Size Breakdown\n${shopLine}\n\nOrder No: ${order.orderNumber}\nShop: ${order.shopPrefix}\nDate: ${order.date}\nTotal Qty: ${order.orderQty}\n\n${modelsText}\n\nThank you, ${order.shopPrefix}${fullShop.toUpperCase() !== order.shopPrefix.toUpperCase() ? ` — ${fullShop}` : ''}!\nYour order ${order.orderNumber} has been received successfully.\n— Team Sara`;
+  return `${title}\nOrder Summary & Size Breakdown\n${shopLine}\n\nOrder No: ${order.orderNumber}\nShop: ${order.shopPrefix}\nDate: ${order.date}\nTotal Qty: ${order.orderQty}\n\n${modelsText}\n\nThanks,\nRegards from ${order.shopPrefix}\nPlease approve our order and dispatch it as soon as possible.`;
 }
 
 async function dispatchDirectTextNotification(
