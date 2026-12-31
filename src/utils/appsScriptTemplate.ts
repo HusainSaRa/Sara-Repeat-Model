@@ -417,7 +417,7 @@ function doPost(e) {
       ['lastUpdated', new Date().toISOString()]
     ]);
 
-    // Automatic clean text email alert matching the exact order summary format
+    // Automatic clean HTML table email alert (with neat plain-text fallback)
     if (payload.reason && String(payload.reason).indexOf('Order ') === 0) {
       const emails = [
         settings.notifyEmail1,
@@ -429,40 +429,243 @@ function doPost(e) {
       const orderNo = String(payload.reason).replace('Order ', '').trim();
       const matchedOrder = activeOrders.filter(o => o.orderNumber === orderNo)[0];
       if (emails.length > 0 && matchedOrder) {
+        const escHtml = function(val) {
+          return String(val === undefined || val === null ? '' : val)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        };
         const isNewOrder = String(matchedOrder.orderType || '').toUpperCase() === 'NEW';
-        const lines = (matchedOrder.items || []).map(function(item, idx) {
-          const sizes = (item.sizeQtys || [])
-            .filter(function(s) { return s.qty > 0; })
-            .map(function(s) { return s.size + ':' + s.qty; })
-            .join(', ');
-          if (item.itemType === 'NEW' || isNewOrder) {
-            return (idx + 1) + '. NEW MODEL | Size: ' + item.sizeName +
-              (item.category ? ' | Cat: ' + item.category : '') +
-              (item.brand ? ' | Brand: ' + item.brand : '') +
-              (item.colour ? ' | Colour: ' + item.colour : '') +
-              (item.fabric ? ' | Fabric: ' + item.fabric : '') +
-              (item.modelCount ? ' | Total Model Order: ' + item.modelCount : '') +
-              ' | ' + sizes + ' (Total: ' + item.totalQty + ')';
-          }
-          return (idx + 1) + '. ' + item.modelNumber + ' | Colour: ' + item.colour + ' | ' + sizes + ' (Total: ' + item.totalQty + ')';
-        }).join('\\n');
+        const orderBrandPart = isNewOrder ? 'Sara New Model' : 'Sara Repeat Model';
+        const orderHeading = orderBrandPart + ' Order';
+        const brandColor = isNewOrder ? '#059669' : '#4f46e5';
+        const accentBg = isNewOrder ? '#ecfdf5' : '#eef2ff';
+        const accentBorder = isNewOrder ? '#a7f3d0' : '#c7d2fe';
+        const accentText = isNewOrder ? '#065f46' : '#312e81';
+        const shopPrefixUpper = String(matchedOrder.shopPrefix || '').trim().toUpperCase();
+        const matchedShop = (db.shops || []).filter(function(s) {
+          return String(s.shopPrefix || '').trim().toUpperCase() === shopPrefixUpper;
+        })[0];
+        const fullShopName = matchedShop && matchedShop.shopName
+          ? String(matchedShop.shopName).trim()
+          : shopPrefixUpper;
+        const labelStyle = 'font-weight:700;color:#64748b;font-size:11px;letter-spacing:0.4px;text-transform:uppercase;padding:8px 12px;border:1px solid #e2e8f0;background:#f8fafc;width:20%;';
+        const valueStyle = 'font-weight:700;color:#0f172a;font-size:13px;padding:8px 12px;border:1px solid #e2e8f0;background:#ffffff;width:30%;';
 
-        const orderHeading = isNewOrder ? 'Sara New Model Order' : 'Sara Repeat Model Order';
+        // Logo resolution: prefer Settings loginPhotoUrl (supports base64 inline CID or https URL), fallback to Sara logo URL
+        const inlineImages = {};
+        let logoSrc = 'https://sara-repeat-order.vercel.app/assets/aistudio/WhatsApp_Image_2026-12-09_at_3.37.23_PM_7979aeec.jpeg';
+        const rawLogo = String(settings.loginPhotoUrl || '').trim();
+        if (rawLogo.indexOf('data:image/') === 0 && rawLogo.indexOf(';base64,') !== -1) {
+          try {
+            const parts = rawLogo.split(';base64,');
+            const mime = parts[0].replace('data:', '') || 'image/jpeg';
+            const ext = mime.split('/')[1] || 'jpg';
+            inlineImages.saraLogo = Utilities.newBlob(Utilities.base64Decode(parts[1]), mime, 'sara-logo.' + ext);
+            logoSrc = 'cid:saraLogo';
+          } catch (logoErr) {}
+        } else if (rawLogo.toLowerCase().indexOf('https://') === 0 || rawLogo.toLowerCase().indexOf('http://') === 0) {
+          logoSrc = rawLogo;
+        }
+
+        const plainLines = (matchedOrder.items || []).map(function(item, idx) {
+          const activeSizes = (item.sizeQtys || []).filter(function(s) { return Number(s.qty) > 0; });
+          const sizeRow = activeSizes.map(function(s) { return s.size + ': ' + s.qty; }).join('  |  ');
+          if (item.itemType === 'NEW' || isNewOrder) {
+            return (
+              (idx + 1) + '. NEW MODEL\\n' +
+              'Size: ' + (item.sizeName || '-') + '\\n' +
+              'Category: ' + (item.category || '-') + '\\n' +
+              'Brand: ' + (item.brand || '-') + '\\n' +
+              'Colour: ' + (item.colour || '-') + '\\n' +
+              'Fabric: ' + (item.fabric || '-') + '\\n' +
+              'Total Model Order: ' + (item.modelCount || 1) + '\\n\\n' +
+              'Sizes: ' + sizeRow + '\\n' +
+              'Item Total: ' + item.totalQty
+            );
+          }
+          return (
+            (idx + 1) + '. ' + (item.modelNumber || '-') + '\\n' +
+            'Colour: ' + (item.colour || '-') + '\\n' +
+            'Size Group: ' + (item.sizeName || '-') + '\\n\\n' +
+            'Sizes: ' + sizeRow + '\\n' +
+            'Item Total: ' + item.totalQty
+          );
+        }).join('\\n\\n------------------------\\n\\n');
+
         const plainBody =
           orderHeading + '\\n' +
+          'Order Summary & Size Breakdown\\n' +
+          fullShopName + ' (' + shopPrefixUpper + ')\\n\\n' +
           'Order No: ' + matchedOrder.orderNumber + '\\n' +
-          'Shop: ' + matchedOrder.shopPrefix + '\\n' +
+          'Shop: ' + shopPrefixUpper + '\\n' +
           'Date: ' + matchedOrder.date + '\\n' +
           'Total Qty: ' + matchedOrder.orderQty + '\\n\\n' +
-          lines;
+          plainLines + '\\n\\n' +
+          'Thank you for your order, ' + shopPrefixUpper + ' (' + fullShopName + ')!\\n' +
+          'We appreciate your order with Sara Plaza.\\n' +
+          '— Team Sara';
+
+        const itemCardsHtml = (matchedOrder.items || []).map(function(item, idx) {
+          const isNewItem = item.itemType === 'NEW' || isNewOrder;
+          const activeSizes = (item.sizeQtys || []).filter(function(s) { return Number(s.qty) > 0; });
+
+          // Chunk sizes into clean horizontal tables (max 8 sizes per row for crisp Gmail readability)
+          const sizeTables = [];
+          const chunkSize = 8;
+          if (activeSizes.length > 0) {
+            for (let c = 0; c < activeSizes.length; c += chunkSize) {
+              const slice = activeSizes.slice(c, c + chunkSize);
+              const isLastChunk = c + chunkSize >= activeSizes.length;
+              let sizeHeaderCells = '<th style="padding:7px 10px;border:1px solid #cbd5e1;background:#f1f5f9;color:#64748b;font-size:11px;font-weight:700;text-align:center;">SIZE</th>';
+              let sizeQtyCells = '<td style="padding:8px 10px;border:1px solid #cbd5e1;background:#f8fafc;color:#64748b;font-size:11px;font-weight:700;text-align:center;">QTY</td>';
+              slice.forEach(function(s) {
+                sizeHeaderCells += '<th style="padding:7px 10px;border:1px solid #cbd5e1;background:#f1f5f9;color:#475569;font-size:12px;font-weight:700;text-align:center;">' + escHtml(s.size) + '</th>';
+                sizeQtyCells += '<td style="padding:8px 10px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:14px;font-weight:700;text-align:center;">' + escHtml(s.qty) + '</td>';
+              });
+              if (isLastChunk) {
+                sizeHeaderCells += '<th style="padding:7px 12px;border:1px solid #cbd5e1;background:' + accentBg + ';color:' + accentText + ';font-size:11px;font-weight:700;text-align:center;">TOTAL</th>';
+                sizeQtyCells += '<td style="padding:8px 12px;border:1px solid #cbd5e1;background:' + accentBg + ';color:' + accentText + ';font-size:14px;font-weight:700;text-align:center;">' + escHtml(item.totalQty) + '</td>';
+              }
+              sizeTables.push(
+                '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;margin-top:' + (c === 0 ? '0' : '8px') + ';">' +
+                  '<tr>' + sizeHeaderCells + '</tr>' +
+                  '<tr>' + sizeQtyCells + '</tr>' +
+                '</table>'
+              );
+            }
+          }
+
+          const detailsRowsHtml = isNewItem
+            ? (
+                '<tr>' +
+                  '<td style="' + labelStyle + '">SIZE</td>' +
+                  '<td style="' + valueStyle + '">' + escHtml(item.sizeName || '-') + '</td>' +
+                  '<td style="' + labelStyle + '">CATEGORY</td>' +
+                  '<td style="' + valueStyle + '">' + escHtml(item.category || '-') + '</td>' +
+                '</tr>' +
+                '<tr>' +
+                  '<td style="' + labelStyle + '">BRAND</td>' +
+                  '<td style="' + valueStyle + '">' + escHtml(item.brand || '-') + '</td>' +
+                  '<td style="' + labelStyle + '">COLOUR</td>' +
+                  '<td style="' + valueStyle + '">' + escHtml(item.colour || '-') + '</td>' +
+                '</tr>' +
+                '<tr>' +
+                  '<td style="' + labelStyle + '">FABRIC</td>' +
+                  '<td style="' + valueStyle + '">' + escHtml(item.fabric || '-') + '</td>' +
+                  '<td style="' + labelStyle + '">TOTAL MODEL ORDER</td>' +
+                  '<td style="' + valueStyle + '">' + escHtml(item.modelCount || 1) + '</td>' +
+                '</tr>'
+              )
+            : (
+                '<tr>' +
+                  '<td style="' + labelStyle + '">MODEL</td>' +
+                  '<td style="' + valueStyle + '">' + escHtml(item.modelNumber || '-') + '</td>' +
+                  '<td style="' + labelStyle + '">COLOUR</td>' +
+                  '<td style="' + valueStyle + '">' + escHtml(item.colour || '-') + '</td>' +
+                '</tr>' +
+                '<tr>' +
+                  '<td style="' + labelStyle + '">SIZE GROUP</td>' +
+                  '<td colspan="3" style="' + valueStyle + '">' + escHtml(item.sizeName || '-') + '</td>' +
+                '</tr>'
+              );
+
+          const cardTitle = isNewItem
+            ? ('#' + (idx + 1) + ' &nbsp; NEW MODEL')
+            : ('#' + (idx + 1) + ' &nbsp; ' + escHtml(item.modelNumber || 'MODEL'));
+
+          return (
+            '<div style="margin-top:16px;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#ffffff;">' +
+              '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;background:' + accentBg + ';border-bottom:1px solid ' + accentBorder + ';">' +
+                '<tr>' +
+                  '<td style="padding:9px 14px;font-size:13px;font-weight:700;color:' + accentText + ';">' + cardTitle + '</td>' +
+                  '<td style="padding:9px 14px;font-size:12px;font-weight:700;color:' + accentText + ';text-align:right;">Total: ' + escHtml(item.totalQty) + ' pcs</td>' +
+                '</tr>' +
+              '</table>' +
+              '<div style="padding:12px;">' +
+                '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">' +
+                  detailsRowsHtml +
+                '</table>' +
+                '<div style="height:14px;line-height:14px;font-size:14px;">&nbsp;</div>' +
+                sizeTables.join('') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        const htmlBody =
+          '<!DOCTYPE html><html><body style="margin:0;padding:18px;background:#f4f6fb;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">' +
+            '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:660px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">' +
+              '<tr><td style="padding:18px 22px;background:' + accentBg + ';border-bottom:1px solid ' + accentBorder + ';">' +
+                '<table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">' +
+                  '<tr>' +
+                    '<td style="vertical-align:middle;padding-right:14px;">' +
+                      '<div style="width:52px;height:52px;background:#ffffff;border:1px solid ' + accentBorder + ';border-radius:12px;text-align:center;line-height:52px;overflow:hidden;">' +
+                        '<img src="' + escHtml(logoSrc) + '" alt="Sara" width="44" height="44" style="display:inline-block;vertical-align:middle;object-fit:contain;border:0;" />' +
+                      '</div>' +
+                    '</td>' +
+                    '<td style="vertical-align:middle;">' +
+                      '<div style="font-size:20px;font-weight:800;line-height:1.25;">' +
+                        '<span style="color:' + brandColor + ';">' + escHtml(orderBrandPart) + '</span>' +
+                        '<span style="color:#0f172a;"> Order</span>' +
+                      '</div>' +
+                      '<div style="font-size:12px;color:#64748b;margin-top:2px;font-weight:600;">Order Summary &amp; Size Breakdown</div>' +
+                      '<div style="font-size:15px;font-weight:800;color:#4338ca;margin-top:4px;">' +
+                        escHtml(fullShopName) + (fullShopName.toUpperCase() !== shopPrefixUpper ? ' (' + escHtml(shopPrefixUpper) + ')' : '') +
+                      '</div>' +
+                    '</td>' +
+                  '</tr>' +
+                '</table>' +
+              '</td></tr>' +
+              '<tr><td style="padding:16px 22px 20px 22px;">' +
+                '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">' +
+                  '<tr>' +
+                    '<td style="padding:9px 12px;border:1px solid #e2e8f0;background:#f8fafc;width:25%;">' +
+                      '<div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:0.5px;">ORDER NO</div>' +
+                      '<div style="font-size:14px;font-weight:700;color:#0f172a;margin-top:2px;">' + escHtml(matchedOrder.orderNumber) + '</div>' +
+                    '</td>' +
+                    '<td style="padding:9px 12px;border:1px solid #e2e8f0;background:#f8fafc;width:20%;">' +
+                      '<div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:0.5px;">SHOP</div>' +
+                      '<div style="font-size:14px;font-weight:700;color:#0f172a;margin-top:2px;">' + escHtml(shopPrefixUpper) + '</div>' +
+                    '</td>' +
+                    '<td style="padding:9px 12px;border:1px solid #e2e8f0;background:#f8fafc;width:30%;">' +
+                      '<div style="font-size:10px;font-weight:700;color:#64748b;letter-spacing:0.5px;">DATE</div>' +
+                      '<div style="font-size:14px;font-weight:700;color:#0f172a;margin-top:2px;">' + escHtml(matchedOrder.date) + '</div>' +
+                    '</td>' +
+                    '<td style="padding:9px 12px;border:1px solid ' + accentBorder + ';background:' + accentBg + ';width:25%;">' +
+                      '<div style="font-size:10px;font-weight:700;color:' + accentText + ';letter-spacing:0.5px;">TOTAL QTY</div>' +
+                      '<div style="font-size:16px;font-weight:700;color:' + accentText + ';margin-top:2px;">' + escHtml(matchedOrder.orderQty) + '</div>' +
+                    '</td>' +
+                  '</tr>' +
+                '</table>' +
+                itemCardsHtml +
+                '<div style="margin-top:20px;padding:16px 18px;border-radius:12px;background:linear-gradient(135deg,#eef2ff 0%,#ecfdf5 100%);background-color:#f8fafc;border:1px solid ' + accentBorder + ';text-align:center;">' +
+                  '<div style="font-size:16px;font-weight:800;color:' + brandColor + ';">Thank You, ' + escHtml(shopPrefixUpper) + (fullShopName.toUpperCase() !== shopPrefixUpper ? ' &mdash; ' + escHtml(fullShopName) : '') + '!</div>' +
+                  '<div style="font-size:12px;color:#475569;margin-top:5px;line-height:1.5;">' +
+                    'Your order <strong style="color:#0f172a;">' + escHtml(matchedOrder.orderNumber) + '</strong> has been received successfully. Thank you for ordering with Sara Plaza!' +
+                  '</div>' +
+                  '<div style="font-size:11px;font-weight:700;color:#64748b;margin-top:8px;">&mdash; Team Sara</div>' +
+                '</div>' +
+              '</td></tr>' +
+            '</table>' +
+          '</body></html>';
+
+        const emailSubject = orderHeading + ': ' + matchedOrder.orderNumber + ' (' + shopPrefixUpper + ') - Qty ' + matchedOrder.orderQty;
 
         emails.forEach(function(email) {
           try {
-            MailApp.sendEmail(
-              String(email).trim(),
-              orderHeading + ': ' + matchedOrder.orderNumber + ' (' + matchedOrder.shopPrefix + ') - Qty ' + matchedOrder.orderQty,
-              plainBody
-            );
+            const mailPayload = {
+              to: String(email).trim(),
+              subject: emailSubject,
+              body: plainBody,
+              htmlBody: htmlBody
+            };
+            if (inlineImages.saraLogo) {
+              mailPayload.inlineImages = inlineImages;
+            }
+            MailApp.sendEmail(mailPayload);
           } catch (mailErr) {}
         });
       }

@@ -580,32 +580,45 @@ async function persistAndSync(db: AppDatabase, reason: string) {
   await syncToGoogleSheet(db, reason);
 }
 
-function formatOrderNotificationText(order: Order): string {
+function formatOrderNotificationText(order: Order, shopName?: string): string {
   const isNewOrder = order.orderType === 'NEW';
+  const fullShop = shopName && shopName.trim() ? shopName.trim() : order.shopPrefix;
+  const shopLine =
+    fullShop.toUpperCase() !== order.shopPrefix.toUpperCase()
+      ? `${fullShop} (${order.shopPrefix})`
+      : order.shopPrefix;
   const modelsText = order.items
     .map((item, idx) => {
       const sizeStr = item.sizeQtys
         .filter((s) => s.qty > 0)
-        .map((s) => `${s.size}:${s.qty}`)
-        .join(', ');
+        .map((s) => `${s.size}: ${s.qty}`)
+        .join('  |  ');
       if (item.itemType === 'NEW' || isNewOrder) {
-        const parts = [
-          'NEW MODEL',
-          `Size: ${item.sizeName}`,
-          item.category ? `Cat: ${item.category}` : '',
-          item.brand ? `Brand: ${item.brand}` : '',
-          item.colour ? `Colour: ${item.colour}` : '',
-          item.fabric ? `Fabric: ${item.fabric}` : '',
-          item.modelCount ? `Models: ${item.modelCount}` : '',
-          `${sizeStr} (Total: ${item.totalQty})`,
-        ].filter(Boolean);
-        return `${idx + 1}. ${parts.join(' | ')}`;
+        return [
+          `${idx + 1}. NEW MODEL`,
+          `Size: ${item.sizeName || '-'}`,
+          `Category: ${item.category || '-'}`,
+          `Brand: ${item.brand || '-'}`,
+          `Colour: ${item.colour || '-'}`,
+          `Fabric: ${item.fabric || '-'}`,
+          `Total Model Order: ${item.modelCount || 1}`,
+          '',
+          `Sizes: ${sizeStr}`,
+          `Item Total: ${item.totalQty}`,
+        ].join('\n');
       }
-      return `${idx + 1}. ${item.modelNumber} | Colour: ${item.colour} | ${sizeStr} (Total: ${item.totalQty})`;
+      return [
+        `${idx + 1}. ${item.modelNumber || '-'}`,
+        `Colour: ${item.colour || '-'}`,
+        `Size Group: ${item.sizeName || '-'}`,
+        '',
+        `Sizes: ${sizeStr}`,
+        `Item Total: ${item.totalQty}`,
+      ].join('\n');
     })
-    .join('\n');
+    .join('\n\n------------------------\n\n');
   const title = isNewOrder ? 'Sara New Model Order' : 'Sara Repeat Model Order';
-  return `${title}\nOrder No: ${order.orderNumber}\nShop: ${order.shopPrefix}\nDate: ${order.date}\nTotal Qty: ${order.orderQty}\n\n${modelsText}`;
+  return `${title}\nOrder Summary & Size Breakdown\n${shopLine}\n\nOrder No: ${order.orderNumber}\nShop: ${order.shopPrefix}\nDate: ${order.date}\nTotal Qty: ${order.orderQty}\n\n${modelsText}\n\nThank you, ${order.shopPrefix}${fullShop.toUpperCase() !== order.shopPrefix.toUpperCase() ? ` — ${fullShop}` : ''}!\nYour order ${order.orderNumber} has been received successfully.\n— Team Sara`;
 }
 
 async function dispatchDirectTextNotification(
@@ -1222,9 +1235,16 @@ app.post(
     };
 
     db.orders.unshift(created);
+    const matchedShop = db.shops.find(
+      (s) => s.shopPrefix.trim().toUpperCase() === created.shopPrefix.trim().toUpperCase()
+    );
     const [, notifyResult] = await Promise.all([
       persistAndSync(db, `Order ${created.orderNumber}`),
-      dispatchDirectTextNotification(db, formatOrderNotificationText(created), created),
+      dispatchDirectTextNotification(
+        db,
+        formatOrderNotificationText(created, matchedShop?.shopName),
+        created
+      ),
     ]);
 
     res.json({
