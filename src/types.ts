@@ -45,6 +45,8 @@ export interface OrderItem {
   fabric?: string;
   modelCount?: number;
   qtyPerSize?: number;
+  qtyPerModel?: number;
+  note?: string;
 }
 
 export interface Order {
@@ -57,6 +59,10 @@ export interface Order {
   items: OrderItem[];
   receivedByAdmin: boolean;
   receivedAt: number | null;
+  goodsReceived?: boolean;
+  goodsReceivedAt?: number | null;
+  goodsReceivedDate?: string | null;
+  goodsReceivedBy?: string | null;
   createdAt: number;
   createdBy: string;
 }

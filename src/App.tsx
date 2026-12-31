@@ -356,9 +356,14 @@ export default function App() {
             <LogOut className="w-4 h-4" />
             <span>Sign Out ({user.userId})</span>
           </button>
-          <p className="text-[11px] font-semibold text-indigo-700/80 text-center pt-1">
-            App Created by Husain
-          </p>
+          <div className="pt-2.5 mt-1 border-t border-indigo-100/90 text-center leading-tight">
+            <div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-indigo-400">
+              Designed &amp; Engineered by
+            </div>
+            <div className="mt-0.5 text-xs font-extrabold tracking-[0.14em] bg-gradient-to-r from-indigo-700 via-violet-600 to-purple-700 bg-clip-text text-transparent">
+              HUSAIN
+            </div>
+          </div>
         </div>
       </aside>
 
@@ -425,9 +430,14 @@ export default function App() {
               >
                 Sign Out
               </button>
-              <p className="text-[11px] font-semibold text-indigo-700/80 text-center pt-1">
-                App Created by Husain
-              </p>
+              <div className="pt-2.5 mt-1 border-t border-indigo-100/90 text-center leading-tight">
+                <div className="text-[9px] font-semibold uppercase tracking-[0.18em] text-indigo-400">
+                  Designed &amp; Engineered by
+                </div>
+                <div className="mt-0.5 text-xs font-extrabold tracking-[0.14em] bg-gradient-to-r from-indigo-700 via-violet-600 to-purple-700 bg-clip-text text-transparent">
+                  HUSAIN
+                </div>
+              </div>
             </div>
           </div>
         </div>

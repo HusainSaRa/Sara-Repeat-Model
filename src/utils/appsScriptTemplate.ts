@@ -36,12 +36,13 @@ function getOrCreateSheet(ss, name, headers) {
   } else if (headers && headers.length > 0) {
     const existingCols = sheet.getLastColumn();
     if (existingCols < headers.length) {
-      const missingHeaders = headers.slice(existingCols);
-      sheet.getRange(1, existingCols + 1, 1, missingHeaders.length).setValues([missingHeaders]);
-      sheet.getRange(1, existingCols + 1, 1, missingHeaders.length)
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+      sheet.getRange(1, 1, 1, headers.length)
         .setFontWeight('bold')
         .setBackground('#312e81')
         .setFontColor('#ffffff');
+    } else {
+      sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     }
   }
   return sheet;
@@ -54,12 +55,13 @@ function initAllSheets(ss) {
   getOrCreateSheet(ss, SHEETS.MASTER, ['ID', 'S.No', 'Category', 'Model', 'Colour', 'Size']);
   getOrCreateSheet(ss, SHEETS.ORDERS, [
     'ID', 'Order Number', 'Shop Prefix', 'Date', 'Order Qty',
-    'Received By Admin', 'Received At', 'Days Left', 'Created By', 'Created At', 'Order Type'
+    'Received By Admin', 'Received At', 'Order Retention', 'Created By', 'Created At', 'Order Type',
+    'Goods Received', 'Goods Received At', 'Goods Received Date', 'Goods Received By'
   ]);
   getOrCreateSheet(ss, SHEETS.ORDER_ITEMS, [
     'Order Number', 'Shop Prefix', 'Date', 'Model Number',
     'Colour', 'Size Name', 'Size Breakdown', 'Item Total Qty', 'Image URL',
-    'Item Type', 'Category', 'Brand', 'Fabric', 'Total Model Order', 'Qty Per Size'
+    'Item Type', 'Category', 'Brand', 'Fabric', 'Total No. of Model Order', 'Qty Per Model', 'Note'
   ]);
   getOrCreateSheet(ss, SHEETS.SETTINGS, ['Key', 'Value']);
 }
@@ -155,6 +157,8 @@ function doGet(e) {
           fabric: String(r[12] || ''),
           modelCount: r[13] ? Number(r[13]) : undefined,
           qtyPerSize: r[14] ? Number(r[14]) : undefined,
+          qtyPerModel: r[14] ? Number(r[14]) : undefined,
+          note: String(r[15] || ''),
         });
       });
 
@@ -167,6 +171,12 @@ function doGet(e) {
           const formattedDate = r[3] instanceof Date
             ? Utilities.formatDate(r[3], ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd')
             : String(r[3] || '');
+          const goodsReceived = String(r[11] || '').toUpperCase() === 'RECEIVED' || String(r[11] || '').toUpperCase() === 'YES' || r[11] === true;
+          const goodsReceivedAt = r[12] ? Number(r[12]) : null;
+          const goodsReceivedDate = r[13] instanceof Date
+            ? Utilities.formatDate(r[13], ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd')
+            : String(r[13] || '');
+          const goodsReceivedBy = String(r[14] || '');
           const orderItems = itemsByOrder[orderNo] || [];
           const rawOrderType = String(r[10] || '').toUpperCase();
           const detectedType = rawOrderType === 'NEW'
@@ -181,6 +191,10 @@ function doGet(e) {
             orderQty: Number(r[4] || 0),
             receivedByAdmin: received,
             receivedAt: receivedAt,
+            goodsReceived: goodsReceived,
+            goodsReceivedAt: goodsReceivedAt,
+            goodsReceivedDate: goodsReceivedDate || null,
+            goodsReceivedBy: goodsReceivedBy || null,
             createdBy: String(r[8] || 'admin'),
             createdAt: r[9] ? Number(r[9]) : Date.now(),
             items: orderItems,
@@ -355,34 +369,34 @@ function doPost(e) {
     }
 
     const now = Date.now();
-    const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
-    const activeOrders = (db.orders || []).filter(o => {
-      if (o.receivedByAdmin && o.receivedAt && (now - o.receivedAt) >= SEVEN_DAYS) {
-        return false;
-      }
-      return true;
-    });
+    // Orders are now PERMANENT once received by Admin (no 7-day auto-delete).
+    const activeOrders = db.orders || [];
 
     const orderRows = activeOrders.map(o => {
-      let daysLeft = 'Pending';
-      if (o.receivedByAdmin && o.receivedAt) {
-        const rem = Math.max(0, Math.ceil((SEVEN_DAYS - (now - o.receivedAt)) / (24 * 60 * 60 * 1000)));
-        daysLeft = rem + ' days left';
-      }
+      const retentionLabel = o.receivedByAdmin ? 'Permanent' : 'Pending Admin';
+      const goodsStatus = o.receivedByAdmin
+        ? (o.goodsReceived ? 'RECEIVED' : 'PENDING')
+        : 'LOCKED';
       return [
         o.id, o.orderNumber, o.shopPrefix, o.date, o.orderQty,
-        o.receivedByAdmin ? 'YES' : 'NO', o.receivedAt || '', daysLeft,
-        o.createdBy || '', o.createdAt || now, o.orderType || 'REPEAT'
+        o.receivedByAdmin ? 'YES' : 'NO', o.receivedAt || '', retentionLabel,
+        o.createdBy || '', o.createdAt || now, o.orderType || 'REPEAT',
+        goodsStatus,
+        o.goodsReceivedAt || '',
+        o.goodsReceivedDate || '',
+        o.goodsReceivedBy || ''
       ];
     });
     writeSheetRows(ss, SHEETS.ORDERS, [
       'ID', 'Order Number', 'Shop Prefix', 'Date', 'Order Qty',
-      'Received By Admin', 'Received At', 'Days Left', 'Created By', 'Created At', 'Order Type'
+      'Received By Admin', 'Received At', 'Order Retention', 'Created By', 'Created At', 'Order Type',
+      'Goods Received', 'Goods Received At', 'Goods Received Date', 'Goods Received By'
     ], orderRows);
 
     const itemRows = [];
     activeOrders.forEach(o => {
       (o.items || []).forEach(item => {
+        const qtyPerModelVal = item.qtyPerModel || item.qtyPerSize || '';
         itemRows.push([
           o.orderNumber, o.shopPrefix, o.date, item.modelNumber,
           item.colour, item.sizeName, JSON.stringify(item.sizeQtys || []),
@@ -392,14 +406,15 @@ function doPost(e) {
           item.brand || '',
           item.fabric || '',
           item.modelCount || '',
-          item.qtyPerSize || ''
+          qtyPerModelVal,
+          item.note || ''
         ]);
       });
     });
     writeSheetRows(ss, SHEETS.ORDER_ITEMS, [
       'Order Number', 'Shop Prefix', 'Date', 'Model Number',
       'Colour', 'Size Name', 'Size Breakdown', 'Item Total Qty', 'Image URL',
-      'Item Type', 'Category', 'Brand', 'Fabric', 'Total Model Order', 'Qty Per Size'
+      'Item Type', 'Category', 'Brand', 'Fabric', 'Total No. of Model Order', 'Qty Per Model', 'Note'
     ], itemRows);
 
     const settings = db.settings || {};
@@ -474,15 +489,18 @@ function doPost(e) {
           const activeSizes = (item.sizeQtys || []).filter(function(s) { return Number(s.qty) > 0; });
           const sizeRow = activeSizes.map(function(s) { return s.size + ': ' + s.qty; }).join('  |  ');
           if (item.itemType === 'NEW' || isNewOrder) {
+            const qpm = (item.qtyPerModel && Number(item.qtyPerModel) > 0)
+              ? item.qtyPerModel
+              : ((item.qtyPerSize && Number(item.qtyPerSize) > 0)
+                ? item.qtyPerSize
+                : Math.round(Number(item.totalQty || 0) / Math.max(1, Number(item.modelCount || 1))));
             return (
               (idx + 1) + '. NEW MODEL\\n' +
-              'Size: ' + (item.sizeName || '-') + '\\n' +
               'Category: ' + (item.category || '-') + '\\n' +
               'Brand: ' + (item.brand || '-') + '\\n' +
-              'Colour: ' + (item.colour || '-') + '\\n' +
-              'Fabric: ' + (item.fabric || '-') + '\\n' +
-              'Total Model Order: ' + (item.modelCount || 1) + '\\n\\n' +
-              'Sizes: ' + sizeRow + '\\n' +
+              'Total No. of Model Order: ' + (item.modelCount || 1) + '\\n' +
+              'Qty Per Model: ' + qpm + '\\n' +
+              (item.note ? 'Note: ' + item.note + '\\n' : '') +
               'Item Total: ' + item.totalQty
             );
           }
@@ -538,26 +556,32 @@ function doPost(e) {
             }
           }
 
+          const qpmHtml = (item.qtyPerModel && Number(item.qtyPerModel) > 0)
+            ? item.qtyPerModel
+            : ((item.qtyPerSize && Number(item.qtyPerSize) > 0)
+              ? item.qtyPerSize
+              : Math.round(Number(item.totalQty || 0) / Math.max(1, Number(item.modelCount || 1))));
+
           const detailsRowsHtml = isNewItem
             ? (
                 '<tr>' +
-                  '<td style="' + labelStyle + '">SIZE</td>' +
-                  '<td style="' + valueStyle + '">' + escHtml(item.sizeName || '-') + '</td>' +
                   '<td style="' + labelStyle + '">CATEGORY</td>' +
                   '<td style="' + valueStyle + '">' + escHtml(item.category || '-') + '</td>' +
-                '</tr>' +
-                '<tr>' +
                   '<td style="' + labelStyle + '">BRAND</td>' +
                   '<td style="' + valueStyle + '">' + escHtml(item.brand || '-') + '</td>' +
-                  '<td style="' + labelStyle + '">COLOUR</td>' +
-                  '<td style="' + valueStyle + '">' + escHtml(item.colour || '-') + '</td>' +
                 '</tr>' +
                 '<tr>' +
-                  '<td style="' + labelStyle + '">FABRIC</td>' +
-                  '<td style="' + valueStyle + '">' + escHtml(item.fabric || '-') + '</td>' +
-                  '<td style="' + labelStyle + '">TOTAL MODEL ORDER</td>' +
+                  '<td style="' + labelStyle + '">TOTAL NO. OF MODEL ORDER</td>' +
                   '<td style="' + valueStyle + '">' + escHtml(item.modelCount || 1) + '</td>' +
-                '</tr>'
+                  '<td style="' + labelStyle + '">QTY PER MODEL</td>' +
+                  '<td style="' + valueStyle + '">' + escHtml(qpmHtml) + '</td>' +
+                '</tr>' +
+                (item.note
+                  ? ('<tr>' +
+                      '<td style="' + labelStyle + '">NOTE</td>' +
+                      '<td colspan="3" style="' + valueStyle + '">' + escHtml(item.note) + '</td>' +
+                    '</tr>')
+                  : '')
               )
             : (
                 '<tr>' +
@@ -573,8 +597,12 @@ function doPost(e) {
               );
 
           const cardTitle = isNewItem
-            ? ('#' + (idx + 1) + ' &nbsp; NEW MODEL')
+            ? ('#' + (idx + 1) + ' &nbsp; NEW MODEL' + (item.category ? ' — ' + escHtml(item.category) : ''))
             : ('#' + (idx + 1) + ' &nbsp; ' + escHtml(item.modelNumber || 'MODEL'));
+
+          const sizeSectionHtml = (!isNewItem && sizeTables.length > 0)
+            ? ('<div style="height:14px;line-height:14px;font-size:14px;">&nbsp;</div>' + sizeTables.join(''))
+            : '';
 
           return (
             '<div style="margin-top:16px;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#ffffff;">' +
@@ -588,8 +616,7 @@ function doPost(e) {
                 '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">' +
                   detailsRowsHtml +
                 '</table>' +
-                '<div style="height:14px;line-height:14px;font-size:14px;">&nbsp;</div>' +
-                sizeTables.join('') +
+                sizeSectionHtml +
               '</div>' +
             '</div>'
           );

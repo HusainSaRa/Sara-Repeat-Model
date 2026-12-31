@@ -5,6 +5,7 @@ import {
   Download,
   Eye,
   FileBarChart2,
+  Lock,
   Printer,
   RefreshCw,
   Search,
@@ -22,9 +23,7 @@ interface ReportsPageProps {
   onRefresh: () => Promise<void>;
 }
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-
-function formatOrderDate(rawDate: string): string {
+function formatOrderDate(rawDate?: string | null): string {
   const s = String(rawDate || '').trim();
   if (!s) return '-';
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
@@ -47,29 +46,16 @@ function formatOrderDate(rawDate: string): string {
   return s;
 }
 
-function formatOrderTime(createdAt?: number): string {
+function formatOrderTime(createdAt?: number | null): string {
   if (!createdAt || Number.isNaN(createdAt)) return '';
   const d = new Date(createdAt);
   if (Number.isNaN(d.getTime())) return '';
   return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
 }
 
-function computeDaysLeft(order: Order): { label: string; tone: 'pending' | 'safe' | 'warn' | 'urgent' } {
-  if (!order.receivedByAdmin || !order.receivedAt) {
-    return { label: 'Pending Receipt', tone: 'pending' };
-  }
-  const remainingMs = SEVEN_DAYS_MS - (Date.now() - order.receivedAt);
-  if (remainingMs <= 0) {
-    return { label: 'Deleting...', tone: 'urgent' };
-  }
-  const days = Math.ceil(remainingMs / (24 * 60 * 60 * 1000));
-  if (days <= 2) {
-    return { label: `${days} day${days === 1 ? '' : 's'} left`, tone: 'urgent' };
-  }
-  if (days <= 4) {
-    return { label: `${days} days left`, tone: 'warn' };
-  }
-  return { label: `${days} days left`, tone: 'safe' };
+function getGoodsReceivedLabel(order: Order): string {
+  if (!order.receivedByAdmin) return 'Locked';
+  return order.goodsReceived ? 'Received' : 'Pending';
 }
 
 export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps) {
@@ -81,6 +67,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const handleManualRefresh = async () => {
     if (!isAdmin) return;
@@ -106,7 +93,8 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
             item.colour.toLowerCase().includes(q) ||
             (item.category || '').toLowerCase().includes(q) ||
             (item.brand || '').toLowerCase().includes(q) ||
-            (item.fabric || '').toLowerCase().includes(q)
+            (item.fabric || '').toLowerCase().includes(q) ||
+            (item.note || '').toLowerCase().includes(q)
         );
         if (!matchesOrder && !matchesModel) return false;
       }
@@ -134,6 +122,33 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
     }
   };
 
+  const handleChangeGoodsReceived = async (order: Order, nextGoodsReceived: boolean) => {
+    if (!order.receivedByAdmin) return;
+    if (!nextGoodsReceived && order.goodsReceived && !isAdmin) return;
+    setActionError('');
+    setBusyId(order.id);
+    try {
+      const res = await fetch(`/api/orders/${order.id}/goods-received`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          goodsReceived: nextGoodsReceived,
+          updatedBy: user.userId,
+        }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        setActionError(data.error || 'Could not update Goods Received status.');
+        return;
+      }
+      await onRefresh();
+    } catch {
+      setActionError('Network error while updating Goods Received status.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleDeleteOrder = async (order: Order) => {
     if (!isAdmin) return;
     setBusyId(order.id);
@@ -148,15 +163,20 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
 
   const exportSingleOrderCsv = (order: Order) => {
     const rows: string[][] = [
-      ['Order Number', 'Order Type', 'Shop Prefix', 'Date', 'Time', 'Model Number', 'Category', 'Brand', 'Fabric', 'Model Count', 'Qty Per Size', 'Colour', 'Size Name', 'Size', 'Qty', 'Item Total', 'Order Qty', 'Admin Received', 'Days Left'],
+      ['Order Number', 'Order Type', 'Shop Prefix', 'Date', 'Time', 'Model Number', 'Category', 'Brand', 'Total No. of Model Order', 'Qty Per Model', 'Note', 'Colour', 'Size Name', 'Size', 'Qty', 'Item Total', 'Order Qty', 'Admin Received', 'Goods Received', 'Goods Received Date'],
     ];
-    const daysInfo = computeDaysLeft(order).label;
+    const goodsStatus = getGoodsReceivedLabel(order);
+    const goodsDate = order.goodsReceived && order.goodsReceivedDate
+      ? formatOrderDate(order.goodsReceivedDate)
+      : '';
     const cleanDate = formatOrderDate(order.date);
     const cleanTime = formatOrderTime(order.createdAt);
     const orderTypeLabel = order.orderType || 'REPEAT';
     for (const item of order.items) {
-      for (const sq of item.sizeQtys) {
-        if (sq.qty > 0) {
+      const qpm = item.qtyPerModel || item.qtyPerSize || '';
+      const activeSizes = (item.sizeQtys || []).filter((sq) => sq.qty > 0);
+      if (activeSizes.length > 0) {
+        for (const sq of activeSizes) {
           rows.push([
             order.orderNumber,
             item.itemType || orderTypeLabel,
@@ -166,9 +186,9 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
             item.modelNumber,
             item.category || '',
             item.brand || '',
-            item.fabric || '',
             item.modelCount ? String(item.modelCount) : '',
-            item.qtyPerSize ? String(item.qtyPerSize) : '',
+            qpm ? String(qpm) : '',
+            item.note || '',
             item.colour,
             item.sizeName,
             sq.size,
@@ -176,9 +196,33 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
             String(item.totalQty),
             String(order.orderQty),
             order.receivedByAdmin ? 'YES' : 'NO',
-            daysInfo,
+            goodsStatus,
+            goodsDate,
           ]);
         }
+      } else {
+        rows.push([
+          order.orderNumber,
+          item.itemType || orderTypeLabel,
+          order.shopPrefix,
+          cleanDate,
+          cleanTime,
+          item.modelNumber,
+          item.category || '',
+          item.brand || '',
+          item.modelCount ? String(item.modelCount) : '',
+          qpm ? String(qpm) : '',
+          item.note || '',
+          item.colour,
+          item.sizeName,
+          '',
+          '',
+          String(item.totalQty),
+          String(order.orderQty),
+          order.receivedByAdmin ? 'YES' : 'NO',
+          goodsStatus,
+          goodsDate,
+        ]);
       }
     }
     const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -193,7 +237,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
 
   const exportAllCsv = () => {
     const rows: string[][] = [
-      ['Order Number', 'Order Type', 'Shop Prefix', 'Date', 'Time', 'Models', 'Order Qty', 'Admin Received', 'Days Left'],
+      ['Order Number', 'Order Type', 'Shop Prefix', 'Date', 'Time', 'Models', 'Order Qty', 'Admin Received', 'Goods Received', 'Goods Received Date'],
     ];
     for (const order of filteredOrders) {
       rows.push([
@@ -202,10 +246,17 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
         order.shopPrefix,
         formatOrderDate(order.date),
         formatOrderTime(order.createdAt),
-        order.items.map((i) => `${i.modelNumber}(${i.colour}:${i.totalQty})`).join('; '),
+        order.items
+          .map((i) =>
+            i.itemType === 'NEW'
+              ? `${i.category || i.modelNumber}(${i.brand || '-'}:${i.totalQty})`
+              : `${i.modelNumber}(${i.colour}:${i.totalQty})`
+          )
+          .join('; '),
         String(order.orderQty),
         order.receivedByAdmin ? 'YES' : 'NO',
-        computeDaysLeft(order).label,
+        getGoodsReceivedLabel(order),
+        order.goodsReceived && order.goodsReceivedDate ? formatOrderDate(order.goodsReceivedDate) : '',
       ]);
     }
     const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -230,8 +281,8 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
             <h1 className="text-2xl font-bold tracking-tight text-teal-900">Repeat Model Reports</h1>
             <p className="text-sm text-teal-700">
               {isAdmin
-                ? 'Admin View: Inspect, Export, Mark Received (auto-deletes 7 days after received), or Delete orders.'
-                : 'Store View: View and export live repeat model order reports.'}
+                ? 'Admin View: Orders stay permanently once received. Only Admin can reset a Received order back to Pending.'
+                : 'Store View: Once marked Received, the line locks with date. Contact Admin if it needs to be reset to Pending.'}
             </p>
           </div>
         </div>
@@ -261,6 +312,20 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
           </button>
         </div>
       </div>
+
+      {actionError && (
+        <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm font-semibold text-rose-800 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            className="p-1 rounded hover:bg-rose-100 cursor-pointer"
+            aria-label="Dismiss error"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Filter Bar */}
       <div className="rounded-2xl bg-gradient-to-br from-teal-50/50 via-white/80 to-white/80 backdrop-blur-[2px] border border-teal-200/60 p-4 shadow-xs flex flex-wrap items-center gap-3">
@@ -317,24 +382,39 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                 <th className="py-3.5 px-4">Date &amp; Time</th>
                 <th className="py-3.5 px-4 text-right">Order Qty</th>
                 <th className="py-3.5 px-4">Admin Received</th>
-                <th className="py-3.5 px-4">Days Left</th>
+                <th className="py-3.5 px-4">Goods Received</th>
+                <th className="py-3.5 px-4">Goods Received Date</th>
                 <th className="py-3.5 px-4 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-teal-100/70 text-sm">
               {filteredOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-500">
+                  <td colSpan={8} className="py-12 text-center text-slate-500">
                     No repeat model orders found.
                   </td>
                 </tr>
               ) : (
                 filteredOrders.map((order) => {
-                  const days = computeDaysLeft(order);
                   const cleanDate = formatOrderDate(order.date);
                   const cleanTime = formatOrderTime(order.createdAt);
+                  const isUnlocked = order.receivedByAdmin;
+                  const isGoodsReceived = isUnlocked && Boolean(order.goodsReceived);
+                  const rowHighlightClass = isGoodsReceived
+                    ? 'bg-emerald-50/90 hover:bg-emerald-100/80 transition-colors'
+                    : isUnlocked
+                      ? 'bg-rose-50/90 hover:bg-rose-100/80 transition-colors'
+                      : 'hover:bg-teal-50/40 transition-colors';
+                  const goodsDateDisplay =
+                    isGoodsReceived && order.goodsReceivedDate
+                      ? formatOrderDate(order.goodsReceivedDate)
+                      : '-';
+                  const goodsTimeDisplay =
+                    isGoodsReceived && order.goodsReceivedAt
+                      ? formatOrderTime(order.goodsReceivedAt)
+                      : '';
                   return (
-                    <tr key={order.id} className="hover:bg-teal-50/40 transition-colors">
+                    <tr key={order.id} className={rowHighlightClass}>
                       <td className="py-3.5 px-4 font-mono font-bold text-indigo-900">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span>{order.orderNumber}</span>
@@ -365,7 +445,7 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                             onClick={() => void handleToggleReceived(order)}
                             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                               order.receivedByAdmin
-                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                                ? 'bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200'
                                 : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
                             }`}
                           >
@@ -384,27 +464,66 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                         ) : (
                           <span
                             className={`inline-flex items-center gap-1.5 text-xs font-bold ${
-                              order.receivedByAdmin ? 'text-emerald-600' : 'text-amber-600'
+                              order.receivedByAdmin ? 'text-emerald-700' : 'text-amber-600'
                             }`}
                           >
                             {order.receivedByAdmin ? 'Received' : 'Pending'}
                           </span>
                         )}
                       </td>
+                      <td className="py-3.5 px-4">
+                        {!isUnlocked ? (
+                          <span
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-500 text-xs font-bold cursor-not-allowed"
+                            title="Locked until Admin marks this order as Received"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            <span>Locked</span>
+                          </span>
+                        ) : isGoodsReceived && !isAdmin ? (
+                          <span
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold cursor-not-allowed"
+                            title="Locked after Received — only Admin can reset back to Pending"
+                          >
+                            <Lock className="w-3.5 h-3.5 text-emerald-700" />
+                            <span>Received</span>
+                          </span>
+                        ) : (
+                          <select
+                            disabled={busyId === order.id}
+                            value={isGoodsReceived ? 'RECEIVED' : 'PENDING'}
+                            onChange={(e) =>
+                              void handleChangeGoodsReceived(order, e.target.value === 'RECEIVED')
+                            }
+                            title={
+                              isGoodsReceived && isAdmin
+                                ? 'Admin can switch back to Pending to unlock this row for the shop'
+                                : 'Mark Received once goods arrive (locks row for shop)'
+                            }
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border focus:outline-none focus:ring-2 cursor-pointer disabled:opacity-60 ${
+                              isGoodsReceived
+                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300 focus:ring-emerald-300'
+                                : 'bg-rose-100 text-rose-900 border-rose-300 focus:ring-rose-300'
+                            }`}
+                          >
+                            <option value="PENDING">Pending</option>
+                            <option value="RECEIVED">Received</option>
+                          </select>
+                        )}
+                      </td>
                       <td className="py-3.5 px-4 font-mono text-xs font-bold tabular-nums">
-                        <span
-                          className={
-                            days.tone === 'urgent'
-                              ? 'text-rose-600'
-                              : days.tone === 'warn'
-                              ? 'text-amber-600'
-                              : days.tone === 'safe'
-                              ? 'text-emerald-600'
-                              : 'text-slate-500'
-                          }
-                        >
-                          {days.label}
-                        </span>
+                        {isGoodsReceived ? (
+                          <div>
+                            <div className="text-emerald-800">{goodsDateDisplay}</div>
+                            {goodsTimeDisplay && (
+                              <div className="text-[11px] font-medium text-emerald-700">
+                                {goodsTimeDisplay}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-slate-400">-</span>
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
@@ -458,7 +577,11 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                 <h3 className="font-bold text-lg font-mono">{selectedOrder.orderNumber}</h3>
                 <p className="text-xs text-teal-800">
                   Shop: {selectedOrder.shopPrefix} &middot; Date: {formatOrderDate(selectedOrder.date)}
-                  {formatOrderTime(selectedOrder.createdAt) ? ` (${formatOrderTime(selectedOrder.createdAt)})` : ''} &middot; Total Qty: {selectedOrder.orderQty} &middot; {computeDaysLeft(selectedOrder).label}
+                  {formatOrderTime(selectedOrder.createdAt) ? ` (${formatOrderTime(selectedOrder.createdAt)})` : ''} &middot; Total Qty: {selectedOrder.orderQty} &middot; Goods:{' '}
+                  {getGoodsReceivedLabel(selectedOrder)}
+                  {selectedOrder.goodsReceived && selectedOrder.goodsReceivedDate
+                    ? ` (${formatOrderDate(selectedOrder.goodsReceivedDate)})`
+                    : ''}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -523,61 +646,65 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                             {item.itemType === 'NEW' ? `New Model #${idx + 1}` : `Model #${idx + 1}`}
                           </div>
                           <div className="text-lg font-mono font-bold text-indigo-950">
-                            {item.modelNumber}
+                            {item.itemType === 'NEW' ? (item.category || item.modelNumber) : item.modelNumber}
                           </div>
-                          {item.itemType === 'NEW' && (
-                            <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-semibold text-teal-900">
-                              {item.category && (
-                                <span className="px-2 py-0.5 rounded bg-teal-50 border border-teal-200">
-                                  Cat: {item.category}
-                                </span>
-                              )}
-                              {item.brand && (
-                                <span className="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200">
-                                  Brand: {item.brand}
-                                </span>
-                              )}
-                              {item.fabric && (
-                                <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200">
-                                  Fabric: {item.fabric}
-                                </span>
-                              )}
-                              {item.modelCount && (
-                                <span className="px-2 py-0.5 rounded bg-purple-50 border border-purple-200">
-                                  Models: {item.modelCount}
-                                </span>
-                              )}
-                              {item.qtyPerSize !== undefined && item.qtyPerSize > 0 && (
-                                <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200">
-                                  Qty/Size: {item.qtyPerSize}
-                                </span>
-                              )}
+                        </div>
+                        {item.itemType !== 'NEW' && (
+                          <div className="text-right">
+                            <div className="text-xs font-semibold text-slate-500">
+                              Colour: <span className="font-bold text-slate-900">{item.colour}</span>
+                            </div>
+                            <div className="text-xs font-semibold text-slate-500">
+                              Size Group: <span className="font-bold text-indigo-900">{item.sizeName}</span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {item.itemType === 'NEW' ? (
+                        <div className="mt-3 space-y-2.5">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            <div className="rounded-lg border border-teal-200 bg-teal-50/60 p-2.5">
+                              <div className="text-[11px] font-bold uppercase text-teal-700">Category</div>
+                              <div className="font-bold text-sm text-slate-900 mt-0.5">{item.category || '-'}</div>
+                            </div>
+                            <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-2.5">
+                              <div className="text-[11px] font-bold uppercase text-indigo-700">Brand</div>
+                              <div className="font-bold text-sm text-slate-900 mt-0.5">{item.brand || '-'}</div>
+                            </div>
+                            <div className="rounded-lg border border-purple-200 bg-purple-50/60 p-2.5">
+                              <div className="text-[11px] font-bold uppercase text-purple-700">Total No. of Model Order</div>
+                              <div className="font-mono font-bold text-base text-slate-900 mt-0.5">{item.modelCount || 1}</div>
+                            </div>
+                            <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5">
+                              <div className="text-[11px] font-bold uppercase text-emerald-700">Qty Per Model</div>
+                              <div className="font-mono font-bold text-base text-slate-900 mt-0.5">
+                                {item.qtyPerModel || item.qtyPerSize || Math.round(item.totalQty / Math.max(1, item.modelCount || 1))}
+                              </div>
+                            </div>
+                          </div>
+                          {item.note && (
+                            <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-2.5 text-xs">
+                              <span className="font-bold uppercase text-amber-800 mr-1.5">Note:</span>
+                              <span className="font-medium text-slate-800">{item.note}</span>
                             </div>
                           )}
                         </div>
-                        <div className="text-right">
-                          <div className="text-xs font-semibold text-slate-500">
-                            Colour: <span className="font-bold text-slate-900">{item.colour}</span>
-                          </div>
-                          <div className="text-xs font-semibold text-slate-500">
-                            Size Group: <span className="font-bold text-indigo-900">{item.sizeName}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="mt-3 grid grid-cols-3 sm:grid-cols-6 gap-2">
-                        {item.sizeQtys.map((sq) => (
-                          <div
-                            key={sq.size}
-                            className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-2 text-center"
-                          >
-                            <div className="text-xs font-bold text-indigo-900">{sq.size}</div>
-                            <div className="font-mono font-bold text-base text-slate-950 tabular-nums">
-                              {sq.qty}
+                      ) : (
+                        <div className="mt-3 grid grid-cols-3 sm:grid-cols-6 gap-2">
+                          {item.sizeQtys.map((sq) => (
+                            <div
+                              key={sq.size}
+                              className="rounded-lg border border-indigo-200 bg-indigo-50/60 p-2 text-center"
+                            >
+                              <div className="text-xs font-bold text-indigo-900">{sq.size}</div>
+                              <div className="font-mono font-bold text-base text-slate-950 tabular-nums">
+                                {sq.qty}
+                              </div>
                             </div>
-                          </div>
-                        ))}
-                      </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <div className="mt-4 pt-3 border-t border-indigo-100 flex items-center justify-between text-sm font-bold">

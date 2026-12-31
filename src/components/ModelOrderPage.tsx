@@ -29,6 +29,27 @@ import type {
 import { buildModelImageUrl, sortSizes } from '../utils/sizeSort';
 import { ModelImage } from './ModelImage';
 
+const NEW_MODEL_CATEGORIES = [
+  'DARRAT-SP',
+  'DG-DARRAT',
+  'LOCAL-SP',
+  'READY MUKHAWER',
+  'ABAYA',
+  'CLR ABAYA',
+  'DG-ABAYA',
+  'KHABOOS',
+  'NIGHT WEAR',
+  'MUKHAWER',
+  'MUKHAWER KIDS',
+  'LOCAL-SP KIDS',
+  'READY MUKHAWER KIDS',
+  'ABAYA KIDS',
+  'CLR ABAYA KIDS',
+  'Scarf',
+  'SCARF CAP',
+  'SOCKS',
+] as const;
+
 interface ModelOrderPageProps {
   user: AuthUser;
   shops: Shop[];
@@ -108,14 +129,11 @@ export function ModelOrderPage({
   const [orderMode, setOrderMode] = useState<OrderType>('REPEAT');
   const [orderTypeChoiceOpen, setOrderTypeChoiceOpen] = useState(false);
   const [newModelPopupOpen, setNewModelPopupOpen] = useState(false);
-  const [newSizeName, setNewSizeName] = useState('');
-  const [newSizeQtys, setNewSizeQtys] = useState<SizeQty[]>([]);
   const [newCategory, setNewCategory] = useState('');
   const [newBrand, setNewBrand] = useState('');
-  const [newColour, setNewColour] = useState('');
-  const [newFabric, setNewFabric] = useState('');
   const [newModelCount, setNewModelCount] = useState('1');
-  const [newQtyPerSize, setNewQtyPerSize] = useState('');
+  const [newQtyPerModel, setNewQtyPerModel] = useState('');
+  const [newNote, setNewNote] = useState('');
   const [newPopupError, setNewPopupError] = useState('');
   const [newPopupSavedNotice, setNewPopupSavedNotice] = useState('');
 
@@ -123,19 +141,7 @@ export function ModelOrderPage({
   const addModelInputRef = useRef<HTMLInputElement>(null);
   const colourInputRef = useRef<HTMLInputElement>(null);
   const firstQtyInputRef = useRef<HTMLInputElement>(null);
-  const newSizeSelectRef = useRef<HTMLSelectElement>(null);
-  const newCategoryInputRef = useRef<HTMLInputElement>(null);
-  const newColourInputRef = useRef<HTMLInputElement>(null);
-
-  // Unique Category suggestions pulled from Master for New Model entry
-  const masterCategories = useMemo(() => {
-    const set = new Set<string>();
-    for (const row of master) {
-      const cat = row.category.trim().toUpperCase();
-      if (cat) set.add(cat);
-    }
-    return Array.from(set).sort();
-  }, [master]);
+  const newCategorySelectRef = useRef<HTMLSelectElement>(null);
 
   // Open the Order Type Choice Popup when user clicks "Model Order" nav button
   useEffect(() => {
@@ -289,31 +295,9 @@ export function ModelOrderPage({
   const popupGrandTotal = popupTotal * Math.max(1, activePopupColours.length);
 
   // New Model live totals
-  const newPerModelQty = useMemo(
-    () => newSizeQtys.reduce((sum, r) => sum + (Number(r.qty) || 0), 0),
-    [newSizeQtys]
-  );
   const effectiveNewModelCount = Math.max(1, Math.floor(Number(newModelCount) || 1));
-  const newGrandTotal = newPerModelQty * effectiveNewModelCount;
-
-  const loadNewModelSizeGroup = useCallback(
-    (selectedName: string, keepQtyPerSize = false) => {
-      setNewSizeName(selectedName);
-      setNewPopupError('');
-      setNewPopupSavedNotice('');
-      const found = activeSizes.find((s) => s.sizeName === selectedName);
-      if (!found) {
-        setNewSizeQtys([]);
-        return;
-      }
-      const sorted = sortSizes(found.sizes);
-      const fillVal = keepQtyPerSize && newQtyPerSize !== ''
-        ? Math.max(0, Number(newQtyPerSize) || 0)
-        : 0;
-      setNewSizeQtys(sorted.map((sz) => ({ size: sz, qty: fillVal })));
-    },
-    [activeSizes, newQtyPerSize]
-  );
+  const effectiveNewQtyPerModel = Math.max(0, Number(newQtyPerModel) || 0);
+  const newGrandTotal = effectiveNewQtyPerModel * effectiveNewModelCount;
 
   const openNewModelPopup = useCallback(() => {
     setOrderMode('NEW');
@@ -321,17 +305,14 @@ export function ModelOrderPage({
     setPopupOpen(false);
     setNewPopupError('');
     setNewPopupSavedNotice('');
-    setNewSizeName('');
-    setNewSizeQtys([]);
     setNewCategory('');
     setNewBrand('');
-    setNewColour('');
-    setNewFabric('');
     setNewModelCount('1');
-    setNewQtyPerSize('');
+    setNewQtyPerModel('');
+    setNewNote('');
     setNewModelPopupOpen(true);
     setTimeout(() => {
-      newSizeSelectRef.current?.focus();
+      newCategorySelectRef.current?.focus();
     }, 60);
   }, []);
 
@@ -344,76 +325,67 @@ export function ModelOrderPage({
     }, 60);
   }, []);
 
-  const handleNewQtyPerSizeChange = useCallback((rawValue: string) => {
-    setNewQtyPerSize(rawValue);
-    setNewPopupError('');
-    setNewPopupSavedNotice('');
-    const numVal = rawValue === '' ? 0 : Math.max(0, Number(rawValue) || 0);
-    setNewSizeQtys((prev) => prev.map((r) => ({ ...r, qty: numVal })));
-  }, []);
-
-  const resetNewModelFieldsForNextColour = useCallback(() => {
-    setNewColour('');
+  const resetNewModelFieldsForNextCategory = useCallback(() => {
+    setNewCategory('');
+    setNewBrand('');
     setNewModelCount('1');
-    setNewQtyPerSize('');
-    setNewSizeQtys((prev) => prev.map((r) => ({ ...r, qty: 0 })));
+    setNewQtyPerModel('');
+    setNewNote('');
     setTimeout(() => {
-      newColourInputRef.current?.focus();
+      newCategorySelectRef.current?.focus();
     }, 50);
   }, []);
 
   const buildCurrentNewModelItem = useCallback((): OrderItem | null => {
-    if (!newSizeName || newSizeQtys.length === 0) {
-      setNewPopupError('Please select a Size group saved in Google Sheet.');
-      newSizeSelectRef.current?.focus();
+    const cat = newCategory.trim();
+    if (!cat) {
+      setNewPopupError('Please select a Category.');
+      newCategorySelectRef.current?.focus();
       return null;
     }
-    const perModel = newSizeQtys.reduce((sum, r) => sum + (Number(r.qty) || 0), 0);
-    if (perModel <= 0) {
-      setNewPopupError('Please enter Qty Per Size (or individual size qty) greater than 0.');
+    const qtyPerModel = Number(newQtyPerModel) || 0;
+    if (qtyPerModel <= 0) {
+      setNewPopupError('Please enter Qty Per Model greater than 0.');
       return null;
     }
     const count = Math.max(1, Math.floor(Number(newModelCount) || 1));
-    const total = perModel * count;
-    const cat = newCategory.trim().toUpperCase();
+    const total = qtyPerModel * count;
     const br = newBrand.trim().toUpperCase();
-    const col = newColour.trim().toUpperCase();
-    const fab = newFabric.trim().toUpperCase();
-    const labelParts = [br, cat].filter(Boolean);
-    const modelLabel = labelParts.length > 0 ? `NEW-${labelParts.join('-')}` : `NEW MODEL (${newSizeName})`;
+    const note = newNote.trim();
+    const modelLabel = br ? `NEW-${br}-${cat}` : `NEW-${cat}`;
 
     return {
       id: `new-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       itemType: 'NEW',
       modelNumber: modelLabel,
       imageUrl: '',
-      colour: col || '-',
-      sizeName: newSizeName,
-      sizeQtys: newSizeQtys.map((r) => ({ size: r.size, qty: Number(r.qty) || 0 })),
+      colour: '-',
+      sizeName: '-',
+      sizeQtys: [],
       totalQty: total,
       category: cat,
       brand: br,
-      fabric: fab,
       modelCount: count,
-      qtyPerSize: newQtyPerSize !== '' ? Math.max(0, Number(newQtyPerSize) || 0) : undefined,
+      qtyPerModel,
+      note,
     };
-  }, [newSizeName, newSizeQtys, newModelCount, newCategory, newBrand, newColour, newFabric, newQtyPerSize]);
+  }, [newCategory, newBrand, newModelCount, newQtyPerModel, newNote]);
 
-  // NEW MODEL ADD (F1): save item and jump straight to Colour input for the next colour
+  // NEW MODEL ADD (F1): save item, clear fields, and jump straight back to Category dropdown
   const handleNewAddF1 = useCallback(() => {
     const item = buildCurrentNewModelItem();
     if (!item) return;
     setOrderItems((prev) => [...prev, item]);
     setNewPopupError('');
     setNewPopupSavedNotice(
-      `Saved ${item.colour !== '-' ? item.colour : (item.category || item.brand || item.sizeName)} (${item.totalQty} pcs) — enter the next colour.`
+      `Saved ${item.category}${item.brand ? ` (${item.brand})` : ''} — ${item.totalQty} pcs. Select the next category.`
     );
-    resetNewModelFieldsForNextColour();
-  }, [buildCurrentNewModelItem, resetNewModelFieldsForNextColour]);
+    resetNewModelFieldsForNextCategory();
+  }, [buildCurrentNewModelItem, resetNewModelFieldsForNextCategory]);
 
-  // NEW MODEL ADD (F2): save current item (if entered) and return to Model Order screen
+  // NEW MODEL ADD (F2): save current item (if filled) and return to Model Order screen
   const handleNewAddF2 = useCallback(() => {
-    const hasEntry = Boolean(newSizeName) || newPerModelQty > 0;
+    const hasEntry = Boolean(newCategory) || Boolean(newBrand.trim()) || effectiveNewQtyPerModel > 0 || Boolean(newNote.trim());
     if (hasEntry || orderItems.length === 0) {
       const item = buildCurrentNewModelItem();
       if (!item) return;
@@ -422,7 +394,7 @@ export function ModelOrderPage({
     setNewModelPopupOpen(false);
     setNewPopupError('');
     setNewPopupSavedNotice('');
-  }, [newSizeName, newPerModelQty, orderItems.length, buildCurrentNewModelItem]);
+  }, [newCategory, newBrand, effectiveNewQtyPerModel, newNote, orderItems.length, buildCurrentNewModelItem]);
 
   const loadSizeTemplate = useCallback(
     (selectedName: string) => {
@@ -740,7 +712,11 @@ export function ModelOrderPage({
 
   // SUBMIT (F5) from inside New Model popup
   const handleNewSubmitF5 = useCallback(() => {
-    const hasContent = newPerModelQty > 0 || Boolean(newCategory.trim()) || Boolean(newBrand.trim());
+    const hasContent =
+      Boolean(newCategory) ||
+      Boolean(newBrand.trim()) ||
+      effectiveNewQtyPerModel > 0 ||
+      Boolean(newNote.trim());
     let finalItems = [...orderItems];
     if (hasContent || finalItems.length === 0) {
       const item = buildCurrentNewModelItem();
@@ -748,7 +724,7 @@ export function ModelOrderPage({
       finalItems = [...finalItems, item];
     }
     void submitFullOrder(finalItems);
-  }, [orderItems, newPerModelQty, newCategory, newBrand, buildCurrentNewModelItem, submitFullOrder]);
+  }, [orderItems, newCategory, newBrand, effectiveNewQtyPerModel, newNote, buildCurrentNewModelItem, submitFullOrder]);
 
   // Global keyboard shortcuts for Choice Popup, New Model Popup, Repeat Model Popup, and Order Screen
   useEffect(() => {
@@ -856,7 +832,7 @@ export function ModelOrderPage({
             </div>
             <p className="text-sm text-indigo-700">
               {orderMode === 'NEW'
-                ? 'Select a Google Sheet size group and fill Category, Brand, Colour, Fabric, Total Model Order & Qty Per Size.'
+                ? 'Select Category, optional Brand, Total No. of Model Order, Qty Per Model & optional Note.'
                 : (
                   <>
                     Select Shop Prefix, type Model Number &amp; press <kbd className="px-1.5 py-0.5 bg-white/85 border border-indigo-200 rounded text-xs font-mono text-indigo-900">Tab</kbd> to open the live preview &amp; size matrix.
@@ -1018,7 +994,7 @@ export function ModelOrderPage({
                 New Model Entry
               </div>
               <p className="text-sm text-slate-600 mt-0.5">
-                Open the popup to pick a Google Sheet size group and fill Category, Brand, Colour, Fabric, Total Model Order &amp; Qty Per Size.
+                Open the popup to pick Category, optional Brand, Total No. of Model Order, Qty Per Model &amp; optional Note.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -1169,20 +1145,20 @@ export function ModelOrderPage({
                             <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-200">
                               NEW
                             </span>
-                            <span className="font-mono font-bold text-indigo-900">
-                              {item.brand || item.category || 'NEW MODEL'}
+                            <span className="font-bold text-indigo-900">
+                              {item.category || 'NEW MODEL'}
                             </span>
+                            {item.brand && (
+                              <span className="text-xs font-mono font-semibold text-teal-800">
+                                ({item.brand})
+                              </span>
+                            )}
                           </div>
-                          <div className="text-[11px] text-slate-600 font-medium">
-                            {[
-                              item.category ? `Cat: ${item.category}` : '',
-                              item.fabric ? `Fabric: ${item.fabric}` : '',
-                              item.modelCount ? `Models: ${item.modelCount}` : '',
-                              item.qtyPerSize ? `Qty/Size: ${item.qtyPerSize}` : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </div>
+                          {item.note && (
+                            <div className="text-[11px] text-slate-600 italic">
+                              Note: {item.note}
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <span className="font-mono font-bold text-indigo-900">
@@ -1190,17 +1166,23 @@ export function ModelOrderPage({
                         </span>
                       )}
                     </td>
-                    <td className="py-3 px-4 font-semibold text-slate-800">{item.colour}</td>
-                    <td className="py-3 px-4 text-slate-600 font-medium">{item.sizeName}</td>
+                    <td className="py-3 px-4 font-semibold text-slate-800">
+                      {item.itemType === 'NEW' ? (item.brand || '-') : item.colour}
+                    </td>
+                    <td className="py-3 px-4 text-slate-600 font-medium">
+                      {item.itemType === 'NEW' ? '-' : item.sizeName}
+                    </td>
                     <td className="py-3 px-4 font-mono text-xs text-slate-700">
-                      {item.sizeQtys
-                        .filter((s) => s.qty > 0)
-                        .map((s) => `${s.size}:${s.qty}`)
-                        .join('  |  ')}
-                      {item.itemType === 'NEW' && (item.modelCount || 1) > 1 && (
-                        <span className="ml-1.5 text-emerald-700 font-bold">
-                          (×{item.modelCount} models)
+                      {item.itemType === 'NEW' ? (
+                        <span>
+                          Models: <strong>{item.modelCount || 1}</strong> &times; Qty/Model:{' '}
+                          <strong>{item.qtyPerModel || item.qtyPerSize || item.totalQty}</strong>
                         </span>
+                      ) : (
+                        item.sizeQtys
+                          .filter((s) => s.qty > 0)
+                          .map((s) => `${s.size}:${s.qty}`)
+                          .join('  |  ')
                       )}
                     </td>
                     <td className="py-3 px-4 text-right font-mono font-bold text-indigo-800 tabular-nums">
@@ -1682,7 +1664,7 @@ export function ModelOrderPage({
                     <div>
                       <div className="text-lg font-bold text-emerald-950">New Model Order</div>
                       <p className="text-xs text-emerald-800/90 mt-1 leading-relaxed">
-                        Select Size from Google Sheet and fill Category, Brand, Colour, Fabric, Total Model Order &amp; Qty Per Size.
+                        Choose Category, optional Brand, Total No. of Model Order, Qty Per Model &amp; optional Note.
                       </p>
                     </div>
                   </button>
@@ -1715,23 +1697,13 @@ export function ModelOrderPage({
         return typeof document !== 'undefined' ? createPortal(choiceContent, document.body) : choiceContent;
       })()}
 
-      {/* FULL-SCREEN AUTO-FIT NEW MODEL ORDER POPUP */}
+      {/* FULL-SCREEN SIMPLIFIED NEW MODEL ORDER POPUP */}
       {newModelPopupOpen && (() => {
-        const sizeCount = newSizeQtys.length;
-        const sizeColsClass =
-          sizeCount > 20
-            ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6'
-            : sizeCount > 12
-              ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-5'
-              : sizeCount > 6
-                ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'
-                : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6';
-
         const newPopupContent = (
-          <div className="fixed inset-0 z-[100] bg-gradient-to-br from-emerald-50 via-teal-50 to-indigo-50 flex items-center justify-center p-2 sm:p-3 overflow-hidden">
-            <div className="w-full max-w-5xl max-h-[97dvh] bg-white rounded-2xl shadow-2xl border border-emerald-200 flex flex-col overflow-hidden">
+          <div className="fixed inset-0 z-[100] bg-gradient-to-br from-emerald-50 via-teal-50 to-indigo-50 flex items-center justify-center p-2 sm:p-4 overflow-hidden">
+            <div className="w-full max-w-3xl max-h-[95dvh] bg-white rounded-2xl shadow-2xl border border-emerald-200 flex flex-col overflow-hidden">
               {/* Pinned Top Bar */}
-              <div className="shrink-0 px-4 sm:px-5 py-2.5 sm:py-3 bg-gradient-to-r from-emerald-100 via-teal-100 to-cyan-100 text-teal-950 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="shrink-0 px-4 sm:px-5 py-3 bg-gradient-to-r from-emerald-100 via-teal-100 to-cyan-100 text-teal-950 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="inline-flex items-center gap-1.5 font-bold text-sm sm:text-base tracking-wide bg-white/90 px-3 py-1 rounded-xl border border-emerald-200 shadow-xs text-emerald-900">
                     <Sparkles className="w-4 h-4 text-emerald-600" />
@@ -1771,7 +1743,7 @@ export function ModelOrderPage({
               </div>
 
               {newPopupSavedNotice && (
-                <div className="shrink-0 mx-4 mt-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-1.5 text-xs sm:text-sm font-bold text-emerald-900 flex items-center justify-between gap-2">
+                <div className="shrink-0 mx-4 mt-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-900 flex items-center justify-between gap-2">
                   <span className="flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>{newPopupSavedNotice}</span>
@@ -1788,148 +1760,46 @@ export function ModelOrderPage({
               )}
 
               {newPopupError && (
-                <div className="shrink-0 mx-4 mt-2 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-1.5 text-xs sm:text-sm font-bold text-rose-800">
+                <div className="shrink-0 mx-4 mt-3 rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs sm:text-sm font-bold text-rose-800">
                   {newPopupError}
                 </div>
               )}
 
-              {/* Auto-fit Form Body */}
-              <div className="p-3 sm:p-4 space-y-3 min-h-0 flex-1 overflow-y-auto">
-                {/* Step 1: Select Size from Google Sheet */}
-                <div className="rounded-2xl border border-sky-200 bg-sky-50/50 p-3 space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <label className="text-xs font-bold uppercase tracking-wider text-indigo-900">
-                      1. Size (Saved in Google Sheet) — Auto Jumps to Category
-                    </label>
-                    {sizeCount > 0 && (
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white border border-sky-200 text-sky-900">
-                        {sizeCount} {sizeCount === 1 ? 'Size' : 'Sizes'} Loaded
-                      </span>
-                    )}
-                  </div>
-
-                  <select
-                    ref={newSizeSelectRef}
-                    value={newSizeName}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      loadNewModelSizeGroup(val, true);
-                      if (val) {
-                        setTimeout(() => newCategoryInputRef.current?.focus(), 40);
-                      }
-                    }}
-                    onKeyDown={(e) => {
-                      if ((e.key === 'Tab' && !e.shiftKey) || e.key === 'Enter') {
-                        if (newSizeName) {
-                          e.preventDefault();
-                          newCategoryInputRef.current?.focus();
-                        }
-                      }
-                    }}
-                    className="w-full px-3.5 py-2.5 rounded-xl border-2 border-sky-300 bg-white text-sm font-bold text-indigo-900 focus:outline-none focus:ring-2 focus:ring-emerald-300"
-                  >
-                    <option value="">SELECT SIZE FROM GOOGLE SHEET...</option>
-                    {activeSizes.map((sz) => (
-                      <option key={sz.id} value={sz.sizeName}>
-                        {sz.sizeName} ({sortSizes(sz.sizes).join(', ')})
-                      </option>
-                    ))}
-                  </select>
-
-                  {activeSizes.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 max-h-20 overflow-y-auto">
-                      {activeSizes.map((sz) => {
-                        const isActive = newSizeName === sz.sizeName;
-                        return (
-                          <button
-                            key={sz.id}
-                            type="button"
-                            onClick={() => {
-                              loadNewModelSizeGroup(sz.sizeName, true);
-                              setTimeout(() => newCategoryInputRef.current?.focus(), 40);
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
-                              isActive
-                                ? 'bg-teal-600 text-white border-teal-700 shadow-xs'
-                                : 'bg-white text-indigo-900 border-sky-200 hover:bg-sky-100'
-                            }`}
-                          >
-                            {sz.sizeName}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {/* Selected Size Equal-Qty Preview Grid (live auto-filled from Qty Per Size) */}
-                  {newSizeQtys.length > 0 ? (
-                    <div className={`grid ${sizeColsClass} gap-2 pt-1`}>
-                      {newSizeQtys.map((row, idx) => (
-                        <div
-                          key={row.size}
-                          className="rounded-xl border border-emerald-200 bg-white px-2.5 py-1.5 flex items-center justify-between gap-1.5 shadow-2xs"
-                        >
-                          <span className="font-mono font-bold text-xs sm:text-sm text-indigo-950">
-                            {row.size}
-                          </span>
-                          <input
-                            type="number"
-                            min={0}
-                            tabIndex={-1}
-                            value={row.qty === 0 ? '' : row.qty}
-                            placeholder="0"
-                            onChange={(e) => {
-                              const nextVal = Math.max(0, Number(e.target.value) || 0);
-                              setNewSizeQtys((prev) =>
-                                prev.map((item, i) =>
-                                  i === idx ? { ...item, qty: nextVal } : item
-                                )
-                              );
-                            }}
-                            className="w-14 px-1.5 py-0.5 rounded-lg border border-emerald-200 bg-emerald-50/40 text-center font-mono font-bold text-sm text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-300 focus:bg-white"
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="py-2 text-xs font-medium text-slate-500 text-center">
-                      Select a Size group above to load its sizes here. Qty Per Size will auto-fill equal qty in every size.
-                    </div>
-                  )}
-                </div>
-
-                {/* Step 2: Fields (Category, Brand, Colour, Fabric, Total Model Count, Qty Per Size) */}
-                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/30 p-3.5">
-                  <div className="text-xs font-bold uppercase tracking-wider text-indigo-900 mb-2.5">
-                    2. New Model Details
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {/* Simplified New Model Form Body */}
+              <div className="p-4 sm:p-5 space-y-4 min-h-0 flex-1 overflow-y-auto">
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/30 p-4 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Category (Direct Entry) */}
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-indigo-800 mb-1">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-indigo-900 mb-1.5">
                         Category
                       </label>
-                      <input
-                        ref={newCategoryInputRef}
-                        type="text"
-                        list="new-model-master-categories"
+                      <select
+                        ref={newCategorySelectRef}
                         value={newCategory}
                         onChange={(e) => {
-                          setNewCategory(e.target.value.toUpperCase());
+                          setNewCategory(e.target.value);
+                          setNewPopupError('');
                           setNewPopupSavedNotice('');
                         }}
-                        placeholder="e.g. KURTI, GOWN, ABAYA"
-                        className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-bold uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-300"
-                      />
-                      <datalist id="new-model-master-categories">
-                        {masterCategories.map((cat) => (
-                          <option key={cat} value={cat} />
+                        className="w-full px-3.5 py-2.5 rounded-xl border-2 border-sky-300 bg-white text-sm font-bold text-indigo-900 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+                      >
+                        <option value="">SELECT CATEGORY...</option>
+                        {NEW_MODEL_CATEGORIES.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
                         ))}
-                      </datalist>
+                      </select>
                     </div>
 
+                    {/* Brand (Optional) */}
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-indigo-800 mb-1">
-                        Brand
+                      <label className="block text-xs font-bold uppercase tracking-wider text-indigo-900 mb-1.5">
+                        Brand{' '}
+                        <span className="text-[11px] font-medium lowercase tracking-normal text-slate-500">
+                          (optional)
+                        </span>
                       </label>
                       <input
                         type="text"
@@ -1939,46 +1809,14 @@ export function ModelOrderPage({
                           setNewPopupSavedNotice('');
                         }}
                         placeholder="e.g. SARA"
-                        className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-bold uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-white text-sm font-bold uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-300"
                       />
                     </div>
 
+                    {/* Total No. of Model Order */}
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-indigo-800 mb-1">
-                        Colour
-                      </label>
-                      <input
-                        ref={newColourInputRef}
-                        type="text"
-                        value={newColour}
-                        onChange={(e) => {
-                          setNewColour(e.target.value.toUpperCase());
-                          setNewPopupSavedNotice('');
-                        }}
-                        placeholder="e.g. BLACK, MAROON, MIX"
-                        className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-bold uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-300"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-indigo-800 mb-1">
-                        Fabric
-                      </label>
-                      <input
-                        type="text"
-                        value={newFabric}
-                        onChange={(e) => {
-                          setNewFabric(e.target.value.toUpperCase());
-                          setNewPopupSavedNotice('');
-                        }}
-                        placeholder="e.g. RAYON, COTTON, CREPE"
-                        className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-bold uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-300"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-indigo-800 mb-1">
-                        Total Model Order
+                      <label className="block text-xs font-bold uppercase tracking-wider text-indigo-900 mb-1.5">
+                        Total No. of Model Order
                       </label>
                       <input
                         type="number"
@@ -1989,34 +1827,59 @@ export function ModelOrderPage({
                           setNewPopupSavedNotice('');
                         }}
                         placeholder="1"
-                        className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-white text-sm font-mono font-bold text-indigo-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-300"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-white text-sm font-mono font-bold text-indigo-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-300"
                       />
                     </div>
 
+                    {/* Qty Per Model */}
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-emerald-800 mb-1">
-                        Qty Per Size (Auto Equal Fill)
+                      <label className="block text-xs font-bold uppercase tracking-wider text-emerald-800 mb-1.5">
+                        Qty Per Model
                       </label>
                       <input
                         type="number"
                         min={0}
-                        value={newQtyPerSize}
-                        onChange={(e) => handleNewQtyPerSizeChange(e.target.value)}
-                        placeholder="Enter qty per size"
-                        className="w-full px-3 py-2 rounded-xl border-2 border-emerald-300 bg-emerald-50/40 text-sm font-mono font-bold text-emerald-950 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white"
+                        value={newQtyPerModel}
+                        onChange={(e) => {
+                          setNewQtyPerModel(e.target.value);
+                          setNewPopupError('');
+                          setNewPopupSavedNotice('');
+                        }}
+                        placeholder="Enter qty per model"
+                        className="w-full px-3.5 py-2.5 rounded-xl border-2 border-emerald-300 bg-emerald-50/40 text-sm font-mono font-bold text-emerald-950 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:bg-white"
                       />
                     </div>
+                  </div>
+
+                  {/* Optional Note */}
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-indigo-900 mb-1.5">
+                      Note{' '}
+                      <span className="text-[11px] font-medium lowercase tracking-normal text-slate-500">
+                        (optional)
+                      </span>
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={newNote}
+                      onChange={(e) => {
+                        setNewNote(e.target.value);
+                        setNewPopupSavedNotice('');
+                      }}
+                      placeholder="Any special instruction or note..."
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-indigo-200 bg-white text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-300 resize-none"
+                    />
                   </div>
                 </div>
 
                 {/* Live Total Summary Bar */}
-                <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50/80 to-orange-50/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="rounded-2xl border border-amber-200 bg-gradient-to-r from-amber-50/80 to-orange-50/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                   <div className="text-xs sm:text-sm font-bold text-indigo-900">
-                    Per Model Qty:{' '}
-                    <span className="font-mono text-base tabular-nums">{newPerModelQty}</span>
-                    <span className="mx-2 text-indigo-300">|</span>
-                    Models:{' '}
+                    Total No. of Model Order:{' '}
                     <span className="font-mono text-base tabular-nums">{effectiveNewModelCount}</span>
+                    <span className="mx-2 text-indigo-300">&times;</span>
+                    Qty Per Model:{' '}
+                    <span className="font-mono text-base tabular-nums">{effectiveNewQtyPerModel}</span>
                   </div>
                   <div className="text-sm sm:text-base font-bold text-indigo-950 tabular-nums">
                     TOTAL QTY:{' '}
@@ -2033,7 +1896,7 @@ export function ModelOrderPage({
                   className="py-2.5 px-4 rounded-xl font-bold text-sm text-amber-900 bg-gradient-to-r from-amber-100 to-orange-100 hover:from-amber-200 hover:to-orange-200 border border-amber-200 shadow-xs cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>ADD (F1) — Next Colour</span>
+                  <span>ADD (F1) — Next Category</span>
                 </button>
                 <button
                   type="button"

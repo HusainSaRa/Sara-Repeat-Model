@@ -49,6 +49,8 @@ interface OrderItem {
   fabric?: string;
   modelCount?: number;
   qtyPerSize?: number;
+  qtyPerModel?: number;
+  note?: string;
 }
 
 interface Order {
@@ -61,6 +63,10 @@ interface Order {
   items: OrderItem[];
   receivedByAdmin: boolean;
   receivedAt: number | null;
+  goodsReceived?: boolean;
+  goodsReceivedAt?: number | null;
+  goodsReceivedDate?: string | null;
+  goodsReceivedBy?: string | null;
   createdAt: number;
   createdBy: string;
 }
@@ -154,7 +160,6 @@ function sortSizes(rawSizes: string[]): string[] {
   });
 }
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const IS_SERVERLESS = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 const DATA_DIR = IS_SERVERLESS ? '/tmp' : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.resolve(DATA_DIR, 'sara-repeat-db.json');
@@ -301,16 +306,9 @@ function loadDatabase(): AppDatabase {
   }
 }
 
-function cleanupExpiredOrders(db: AppDatabase): boolean {
-  const now = Date.now();
-  const initialCount = db.orders.length;
-  db.orders = db.orders.filter((order) => {
-    if (order.receivedByAdmin && order.receivedAt) {
-      return now - order.receivedAt < SEVEN_DAYS_MS;
-    }
-    return true;
-  });
-  return db.orders.length !== initialCount;
+function cleanupExpiredOrders(_db: AppDatabase): boolean {
+  // Orders are now permanent once received by Admin — no 7-day auto-deletion.
+  return false;
 }
 
 async function syncToGoogleSheet(
@@ -524,6 +522,10 @@ async function pullFromGoogleSheet(
         date: normalizeSheetDate(o.date),
         createdAt: normalizeTimestamp(o.createdAt),
         receivedAt: o.receivedAt ? normalizeTimestamp(o.receivedAt) : null,
+        goodsReceived: Boolean(o.goodsReceived),
+        goodsReceivedAt: o.goodsReceivedAt ? normalizeTimestamp(o.goodsReceivedAt) : null,
+        goodsReceivedDate: o.goodsReceivedDate ? normalizeSheetDate(o.goodsReceivedDate) : null,
+        goodsReceivedBy: o.goodsReceivedBy ? String(o.goodsReceivedBy) : null,
       }));
       cleanupExpiredOrders(db);
     }
@@ -594,18 +596,24 @@ function formatOrderNotificationText(order: Order, shopName?: string): string {
         .map((s) => `${s.size}: ${s.qty}`)
         .join('  |  ');
       if (item.itemType === 'NEW' || isNewOrder) {
-        return [
+        const qtyPerModelVal =
+          item.qtyPerModel !== undefined && item.qtyPerModel > 0
+            ? item.qtyPerModel
+            : item.qtyPerSize !== undefined && item.qtyPerSize > 0
+              ? item.qtyPerSize
+              : Math.round(item.totalQty / Math.max(1, item.modelCount || 1));
+        const lines = [
           `${idx + 1}. NEW MODEL`,
-          `Size: ${item.sizeName || '-'}`,
           `Category: ${item.category || '-'}`,
           `Brand: ${item.brand || '-'}`,
-          `Colour: ${item.colour || '-'}`,
-          `Fabric: ${item.fabric || '-'}`,
-          `Total Model Order: ${item.modelCount || 1}`,
-          '',
-          `Sizes: ${sizeStr}`,
-          `Item Total: ${item.totalQty}`,
-        ].join('\n');
+          `Total No. of Model Order: ${item.modelCount || 1}`,
+          `Qty Per Model: ${qtyPerModelVal}`,
+        ];
+        if (item.note && item.note.trim()) {
+          lines.push(`Note: ${item.note.trim()}`);
+        }
+        lines.push(`Item Total: ${item.totalQty}`);
+        return lines.join('\n');
       }
       return [
         `${idx + 1}. ${item.modelNumber || '-'}`,
@@ -1230,6 +1238,10 @@ app.post(
       items,
       receivedByAdmin: false,
       receivedAt: null,
+      goodsReceived: false,
+      goodsReceivedAt: null,
+      goodsReceivedDate: null,
+      goodsReceivedBy: null,
       createdAt: Date.now(),
       createdBy: String(body.createdBy || 'admin'),
     };
@@ -1274,12 +1286,70 @@ app.patch(
       return;
     }
     const nextReceived = received !== undefined ? Boolean(received) : !db.orders[idx].receivedByAdmin;
+    const prev = db.orders[idx];
     db.orders[idx] = {
-      ...db.orders[idx],
+      ...prev,
       receivedByAdmin: nextReceived,
       receivedAt: nextReceived ? Date.now() : null,
+      goodsReceived: nextReceived ? Boolean(prev.goodsReceived) : false,
+      goodsReceivedAt: nextReceived ? (prev.goodsReceivedAt || null) : null,
+      goodsReceivedDate: nextReceived ? (prev.goodsReceivedDate || null) : null,
+      goodsReceivedBy: nextReceived ? (prev.goodsReceivedBy || null) : null,
     };
     await persistAndSync(db, `Mark Received ${db.orders[idx].orderNumber}`);
+    res.json(db.orders[idx]);
+  })
+);
+
+app.patch(
+  '/api/orders/:id/goods-received',
+  wrap(async (req, res) => {
+    const id = String(req.params.id || '');
+    const { goodsReceived, updatedBy } = (req.body || {}) as {
+      goodsReceived?: boolean;
+      updatedBy?: string;
+    };
+    const db = await ensureFreshDb(false);
+    const idx = db.orders.findIndex((o) => o.id === id);
+    if (idx === -1) {
+      res.status(404).json({ error: 'Order not found' });
+      return;
+    }
+    const order = db.orders[idx];
+    const nextGoodsReceived = Boolean(goodsReceived);
+    if (nextGoodsReceived && !order.receivedByAdmin) {
+      res.status(400).json({
+        error: 'Goods Received is locked until Admin marks this order as Received.',
+      });
+      return;
+    }
+    if (!nextGoodsReceived && order.goodsReceived) {
+      const cleanUpdatedBy = String(updatedBy || '').trim().toLowerCase();
+      const matchedUser = cleanUpdatedBy
+        ? db.credentials.find(
+            (c) => c.userId.trim().toLowerCase() === cleanUpdatedBy && c.status === 'ACTIVE'
+          )
+        : undefined;
+      if (matchedUser?.role !== 'ADMIN') {
+        res.status(403).json({
+          error: 'Once marked Received, only Admin can reset Goods Received back to Pending.',
+        });
+        return;
+      }
+    }
+    const now = Date.now();
+    const todayDate = new Date(now).toLocaleDateString('en-CA');
+    db.orders[idx] = {
+      ...order,
+      goodsReceived: nextGoodsReceived,
+      goodsReceivedAt: nextGoodsReceived ? now : null,
+      goodsReceivedDate: nextGoodsReceived ? todayDate : null,
+      goodsReceivedBy: nextGoodsReceived ? String(updatedBy || order.shopPrefix || 'store') : null,
+    };
+    await persistAndSync(
+      db,
+      `Goods Received ${nextGoodsReceived ? 'YES' : 'PENDING'} ${db.orders[idx].orderNumber}`
+    );
     res.json(db.orders[idx]);
   })
 );
