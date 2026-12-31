@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   Clock,
@@ -9,6 +10,7 @@ import {
   Printer,
   RefreshCw,
   Search,
+  ShieldAlert,
   Sparkles,
   Trash2,
   X,
@@ -68,6 +70,23 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
   const [busyId, setBusyId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [wrongShopOrder, setWrongShopOrder] = useState<Order | null>(null);
+
+  const userShopUpper = (user.shop || '').trim().toUpperCase();
+  const canEditOrderShop = (order: Order) =>
+    isAdmin || userShopUpper === 'ALL' || userShopUpper === order.shopPrefix.trim().toUpperCase();
+
+  useEffect(() => {
+    if (!wrongShopOrder) return;
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setWrongShopOrder(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [wrongShopOrder]);
 
   const handleManualRefresh = async () => {
     if (!isAdmin) return;
@@ -124,6 +143,10 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
 
   const handleChangeGoodsReceived = async (order: Order, nextGoodsReceived: boolean) => {
     if (!order.receivedByAdmin) return;
+    if (!canEditOrderShop(order)) {
+      setWrongShopOrder(order);
+      return;
+    }
     if (!nextGoodsReceived && order.goodsReceived && !isAdmin) return;
     setActionError('');
     setBusyId(order.id);
@@ -138,6 +161,14 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
       });
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
+        if (
+          res.status === 403 &&
+          data.error &&
+          data.error.toLowerCase().includes('not belong to your shop')
+        ) {
+          setWrongShopOrder(order);
+          return;
+        }
         setActionError(data.error || 'Could not update Goods Received status.');
         return;
       }
@@ -720,6 +751,63 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
           </div>
         </div>
       )}
+
+      {/* WRONG SHOP POPUP MODAL (Closes on Esc -> returns to Reports) */}
+      {wrongShopOrder && (() => {
+        const popup = (
+          <div
+            className="fixed inset-0 z-[110] bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4"
+            onClick={() => setWrongShopOrder(null)}
+          >
+            <div
+              className="w-full max-w-md rounded-2xl bg-white border-2 border-rose-200 shadow-2xl overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-5 py-4 bg-gradient-to-r from-rose-100 via-amber-50 to-rose-50 border-b border-rose-200 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-white border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+                    <ShieldAlert className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-base font-bold text-rose-900">Access Restricted</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setWrongShopOrder(null)}
+                  className="p-1.5 rounded-lg hover:bg-white/70 text-rose-800 cursor-pointer"
+                  aria-label="Close popup"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="p-6 text-center space-y-3">
+                <p className="text-lg font-extrabold text-rose-800">
+                  This order does not belong to your shop!
+                </p>
+                <p className="text-sm font-medium text-slate-600 leading-relaxed">
+                  Order{' '}
+                  <strong className="font-mono text-indigo-900">
+                    {wrongShopOrder.orderNumber}
+                  </strong>{' '}
+                  (<strong className="font-mono text-teal-700">{wrongShopOrder.shopPrefix}</strong>)
+                  was not changed. You can only mark Goods Received for orders from your own shop (
+                  <strong className="font-mono text-indigo-900">{userShopUpper || '-'}</strong>).
+                </p>
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={() => setWrongShopOrder(null)}
+                    className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-100 to-amber-100 hover:from-rose-200 hover:to-amber-200 border border-rose-200 text-rose-900 font-bold text-sm cursor-pointer shadow-xs"
+                  >
+                    <span>OK — Back to Reports (Esc)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+        return typeof document !== 'undefined' ? createPortal(popup, document.body) : popup;
+      })()}
     </div>
   );
 }

@@ -1323,13 +1323,22 @@ app.patch(
       });
       return;
     }
+    const cleanUpdatedBy = String(updatedBy || '').trim().toLowerCase();
+    const matchedUser = cleanUpdatedBy
+      ? db.credentials.find(
+          (c) => c.userId.trim().toLowerCase() === cleanUpdatedBy && c.status === 'ACTIVE'
+        )
+      : undefined;
+    if (matchedUser && matchedUser.role !== 'ADMIN') {
+      const userShop = (matchedUser.shop || '').trim().toUpperCase();
+      if (userShop !== 'ALL' && userShop !== order.shopPrefix.trim().toUpperCase()) {
+        res.status(403).json({
+          error: 'This order does not belong to your shop. Only your own shop or Admin can update Goods Received.',
+        });
+        return;
+      }
+    }
     if (!nextGoodsReceived && order.goodsReceived) {
-      const cleanUpdatedBy = String(updatedBy || '').trim().toLowerCase();
-      const matchedUser = cleanUpdatedBy
-        ? db.credentials.find(
-            (c) => c.userId.trim().toLowerCase() === cleanUpdatedBy && c.status === 'ACTIVE'
-          )
-        : undefined;
       if (matchedUser?.role !== 'ADMIN') {
         res.status(403).json({
           error: 'Once marked Received, only Admin can reset Goods Received back to Pending.',
