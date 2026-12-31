@@ -73,6 +73,7 @@ export default function App() {
   const [syncModalOpen, setSyncModalOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
+  const [orderPromptTick, setOrderPromptTick] = useState(1);
   const [cachedLoginPhoto, setCachedLoginPhoto] = useState(() => {
     try {
       return localStorage.getItem(LOGIN_PHOTO_CACHE_KEY) || '';
@@ -200,6 +201,7 @@ export default function App() {
     }
     setUser(loggedInUser);
     setActivePage('order');
+    setOrderPromptTick((t) => t + 1);
     setShowWelcome(true);
   };
 
@@ -316,7 +318,12 @@ export default function App() {
               <button
                 key={item.key}
                 type="button"
-                onClick={() => setActivePage(item.key)}
+                onClick={() => {
+                  setActivePage(item.key);
+                  if (item.key === 'order') {
+                    setOrderPromptTick((t) => t + 1);
+                  }
+                }}
                 className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all cursor-pointer whitespace-nowrap ${
                   active
                     ? item.activeClass
@@ -383,6 +390,9 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       setActivePage(item.key);
+                      if (item.key === 'order') {
+                        setOrderPromptTick((t) => t + 1);
+                      }
                       setMobileMenuOpen(false);
                     }}
                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold ${
@@ -504,6 +514,8 @@ export default function App() {
                   master={db.master || []}
                   orders={db.orders}
                   settings={db.settings}
+                  orderPromptTick={orderPromptTick}
+                  suppressOrderPrompt={showWelcome}
                   onRefresh={refreshFreshState}
                   onOpenReports={() => setActivePage('reports')}
                   onOpenSyncModal={() => setSyncModalOpen(true)}

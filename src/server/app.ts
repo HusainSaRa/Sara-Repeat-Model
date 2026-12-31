@@ -466,16 +466,31 @@ async function persistAndSync(db: AppDatabase, reason: string) {
 }
 
 function formatOrderNotificationText(order: Order): string {
+  const isNewOrder = order.orderType === 'NEW';
   const modelsText = order.items
-    .map(
-      (item, idx) =>
-        `${idx + 1}. ${item.modelNumber} | Colour: ${item.colour} | ${item.sizeQtys
-          .filter((s) => s.qty > 0)
-          .map((s) => `${s.size}:${s.qty}`)
-          .join(', ')} (Total: ${item.totalQty})`
-    )
+    .map((item, idx) => {
+      const sizeStr = item.sizeQtys
+        .filter((s) => s.qty > 0)
+        .map((s) => `${s.size}:${s.qty}`)
+        .join(', ');
+      if (item.itemType === 'NEW' || isNewOrder) {
+        const parts = [
+          'NEW MODEL',
+          `Size: ${item.sizeName}`,
+          item.category ? `Cat: ${item.category}` : '',
+          item.brand ? `Brand: ${item.brand}` : '',
+          item.colour ? `Colour: ${item.colour}` : '',
+          item.fabric ? `Fabric: ${item.fabric}` : '',
+          item.modelCount ? `Models: ${item.modelCount}` : '',
+          `${sizeStr} (Total: ${item.totalQty})`,
+        ].filter(Boolean);
+        return `${idx + 1}. ${parts.join(' | ')}`;
+      }
+      return `${idx + 1}. ${item.modelNumber} | Colour: ${item.colour} | ${sizeStr} (Total: ${item.totalQty})`;
+    })
     .join('\n');
-  return `Sara Repeat Model Order\nOrder No: ${order.orderNumber}\nShop: ${order.shopPrefix}\nDate: ${order.date}\nTotal Qty: ${order.orderQty}\n\n${modelsText}`;
+  const title = isNewOrder ? 'Sara New Model Order' : 'Sara Repeat Model Order';
+  return `${title}\nOrder No: ${order.orderNumber}\nShop: ${order.shopPrefix}\nDate: ${order.date}\nTotal Qty: ${order.orderQty}\n\n${modelsText}`;
 }
 
 async function dispatchDirectTextNotification(
@@ -503,7 +518,7 @@ async function dispatchDirectTextNotification(
         body: JSON.stringify({
           emails,
           subject: order
-            ? `Sara Repeat Model Order: ${order.orderNumber} (${order.shopPrefix}) - Qty ${order.orderQty}`
+            ? `${order.orderType === 'NEW' ? 'Sara New Model Order' : 'Sara Repeat Model Order'}: ${order.orderNumber} (${order.shopPrefix}) - Qty ${order.orderQty}`
             : 'Test Notification from Sara Repeat Model Requirements',
           orderNumber: order?.orderNumber || 'TEST',
           shopPrefix: order?.shopPrefix || 'TEST',
@@ -1034,8 +1049,17 @@ export function createApp() {
     const orderNumber = generateNextOrderNumber(db.orders, shopPrefix);
     const orderQty = items.reduce((acc, item) => acc + Number(item.totalQty || 0), 0);
 
+    const rawOrderType = String(body.orderType || '').toUpperCase();
+    const detectedOrderType =
+      rawOrderType === 'NEW'
+        ? 'NEW'
+        : items.length > 0 && items.every((i) => i.itemType === 'NEW')
+          ? 'NEW'
+          : 'REPEAT';
+
     const created: Order = {
       id: `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      orderType: detectedOrderType,
       orderNumber,
       shopPrefix,
       date: normalizeSheetDate(body.date),

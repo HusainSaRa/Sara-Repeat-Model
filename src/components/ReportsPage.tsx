@@ -8,6 +8,7 @@ import {
   Printer,
   RefreshCw,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -102,7 +103,10 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
         const matchesModel = o.items.some(
           (item) =>
             item.modelNumber.toLowerCase().includes(q) ||
-            item.colour.toLowerCase().includes(q)
+            item.colour.toLowerCase().includes(q) ||
+            (item.category || '').toLowerCase().includes(q) ||
+            (item.brand || '').toLowerCase().includes(q) ||
+            (item.fabric || '').toLowerCase().includes(q)
         );
         if (!matchesOrder && !matchesModel) return false;
       }
@@ -144,20 +148,27 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
 
   const exportSingleOrderCsv = (order: Order) => {
     const rows: string[][] = [
-      ['Order Number', 'Shop Prefix', 'Date', 'Time', 'Model Number', 'Colour', 'Size Name', 'Size', 'Qty', 'Item Total', 'Order Qty', 'Admin Received', 'Days Left'],
+      ['Order Number', 'Order Type', 'Shop Prefix', 'Date', 'Time', 'Model Number', 'Category', 'Brand', 'Fabric', 'Model Count', 'Qty Per Size', 'Colour', 'Size Name', 'Size', 'Qty', 'Item Total', 'Order Qty', 'Admin Received', 'Days Left'],
     ];
     const daysInfo = computeDaysLeft(order).label;
     const cleanDate = formatOrderDate(order.date);
     const cleanTime = formatOrderTime(order.createdAt);
+    const orderTypeLabel = order.orderType || 'REPEAT';
     for (const item of order.items) {
       for (const sq of item.sizeQtys) {
         if (sq.qty > 0) {
           rows.push([
             order.orderNumber,
+            item.itemType || orderTypeLabel,
             order.shopPrefix,
             cleanDate,
             cleanTime,
             item.modelNumber,
+            item.category || '',
+            item.brand || '',
+            item.fabric || '',
+            item.modelCount ? String(item.modelCount) : '',
+            item.qtyPerSize ? String(item.qtyPerSize) : '',
             item.colour,
             item.sizeName,
             sq.size,
@@ -182,11 +193,12 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
 
   const exportAllCsv = () => {
     const rows: string[][] = [
-      ['Order Number', 'Shop Prefix', 'Date', 'Time', 'Models', 'Order Qty', 'Admin Received', 'Days Left'],
+      ['Order Number', 'Order Type', 'Shop Prefix', 'Date', 'Time', 'Models', 'Order Qty', 'Admin Received', 'Days Left'],
     ];
     for (const order of filteredOrders) {
       rows.push([
         order.orderNumber,
+        order.orderType || 'REPEAT',
         order.shopPrefix,
         formatOrderDate(order.date),
         formatOrderTime(order.createdAt),
@@ -324,7 +336,14 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                   return (
                     <tr key={order.id} className="hover:bg-teal-50/40 transition-colors">
                       <td className="py-3.5 px-4 font-mono font-bold text-indigo-900">
-                        {order.orderNumber}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{order.orderNumber}</span>
+                          {order.orderType === 'NEW' && (
+                            <span className="text-[10px] font-sans font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-200">
+                              NEW
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 font-mono font-bold text-teal-700">
                         {order.shopPrefix}
@@ -476,22 +495,65 @@ export function ReportsPage({ user, orders, shops, onRefresh }: ReportsPageProps
                   className="rounded-xl border border-indigo-200 bg-white overflow-hidden grid grid-cols-1 md:grid-cols-12 shadow-sm"
                 >
                   <div className="md:col-span-4 bg-indigo-50/40 p-3 flex items-center justify-center border-b md:border-b-0 md:border-r border-indigo-100">
-                    <ModelImage
-                      modelNumber={item.modelNumber}
-                      imageUrl={item.imageUrl}
-                      className="w-full h-48 rounded-lg"
-                    />
+                    {item.itemType === 'NEW' ? (
+                      <div className="w-full h-48 rounded-lg border border-emerald-200 bg-gradient-to-br from-emerald-50 via-teal-50 to-cyan-50 flex flex-col items-center justify-center gap-2 text-emerald-800 p-4 text-center">
+                        <Sparkles className="w-10 h-10 text-emerald-600" />
+                        <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-lg bg-white/90 border border-emerald-200">
+                          New Model Order
+                        </span>
+                        {item.brand && (
+                          <span className="font-mono font-bold text-base text-emerald-950">
+                            {item.brand}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <ModelImage
+                        modelNumber={item.modelNumber}
+                        imageUrl={item.imageUrl}
+                        className="w-full h-48 rounded-lg"
+                      />
+                    )}
                   </div>
                   <div className="md:col-span-8 p-4 flex flex-col justify-between">
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-indigo-100">
                         <div>
                           <div className="text-xs font-bold text-indigo-700 uppercase">
-                            Model #{idx + 1}
+                            {item.itemType === 'NEW' ? `New Model #${idx + 1}` : `Model #${idx + 1}`}
                           </div>
                           <div className="text-lg font-mono font-bold text-indigo-950">
                             {item.modelNumber}
                           </div>
+                          {item.itemType === 'NEW' && (
+                            <div className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-semibold text-teal-900">
+                              {item.category && (
+                                <span className="px-2 py-0.5 rounded bg-teal-50 border border-teal-200">
+                                  Cat: {item.category}
+                                </span>
+                              )}
+                              {item.brand && (
+                                <span className="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200">
+                                  Brand: {item.brand}
+                                </span>
+                              )}
+                              {item.fabric && (
+                                <span className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200">
+                                  Fabric: {item.fabric}
+                                </span>
+                              )}
+                              {item.modelCount && (
+                                <span className="px-2 py-0.5 rounded bg-purple-50 border border-purple-200">
+                                  Models: {item.modelCount}
+                                </span>
+                              )}
+                              {item.qtyPerSize !== undefined && item.qtyPerSize > 0 && (
+                                <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200">
+                                  Qty/Size: {item.qtyPerSize}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                         <div className="text-right">
                           <div className="text-xs font-semibold text-slate-500">

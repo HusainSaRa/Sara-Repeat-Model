@@ -29,18 +29,27 @@ export interface SizeQty {
   qty: number;
 }
 
+export type OrderType = 'REPEAT' | 'NEW';
+
 export interface OrderItem {
   id: string;
+  itemType?: OrderType;
   modelNumber: string;
   imageUrl: string;
   colour: string;
   sizeName: string;
   sizeQtys: SizeQty[];
   totalQty: number;
+  category?: string;
+  brand?: string;
+  fabric?: string;
+  modelCount?: number;
+  qtyPerSize?: number;
 }
 
 export interface Order {
   id: string;
+  orderType?: OrderType;
   orderNumber: string;
   shopPrefix: string;
   date: string;

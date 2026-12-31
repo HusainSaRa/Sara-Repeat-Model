@@ -33,6 +33,16 @@ function getOrCreateSheet(ss, name, headers) {
         .setFontColor('#ffffff');
       sheet.setFrozenRows(1);
     }
+  } else if (headers && headers.length > 0) {
+    const existingCols = sheet.getLastColumn();
+    if (existingCols < headers.length) {
+      const missingHeaders = headers.slice(existingCols);
+      sheet.getRange(1, existingCols + 1, 1, missingHeaders.length).setValues([missingHeaders]);
+      sheet.getRange(1, existingCols + 1, 1, missingHeaders.length)
+        .setFontWeight('bold')
+        .setBackground('#312e81')
+        .setFontColor('#ffffff');
+    }
   }
   return sheet;
 }
@@ -44,11 +54,12 @@ function initAllSheets(ss) {
   getOrCreateSheet(ss, SHEETS.MASTER, ['ID', 'S.No', 'Category', 'Model', 'Colour', 'Size']);
   getOrCreateSheet(ss, SHEETS.ORDERS, [
     'ID', 'Order Number', 'Shop Prefix', 'Date', 'Order Qty',
-    'Received By Admin', 'Received At', 'Days Left', 'Created By', 'Created At'
+    'Received By Admin', 'Received At', 'Days Left', 'Created By', 'Created At', 'Order Type'
   ]);
   getOrCreateSheet(ss, SHEETS.ORDER_ITEMS, [
     'Order Number', 'Shop Prefix', 'Date', 'Model Number',
-    'Colour', 'Size Name', 'Size Breakdown', 'Item Total Qty', 'Image URL'
+    'Colour', 'Size Name', 'Size Breakdown', 'Item Total Qty', 'Image URL',
+    'Item Type', 'Category', 'Brand', 'Fabric', 'Total Model Order', 'Qty Per Size'
   ]);
   getOrCreateSheet(ss, SHEETS.SETTINGS, ['Key', 'Value']);
 }
@@ -138,6 +149,12 @@ function doGet(e) {
           sizeQtys: sizeQtys,
           totalQty: Number(r[7] || 0),
           imageUrl: String(r[8] || ''),
+          itemType: String(r[9] || '').toUpperCase() === 'NEW' ? 'NEW' : 'REPEAT',
+          category: String(r[10] || ''),
+          brand: String(r[11] || ''),
+          fabric: String(r[12] || ''),
+          modelCount: r[13] ? Number(r[13]) : undefined,
+          qtyPerSize: r[14] ? Number(r[14]) : undefined,
         });
       });
 
@@ -150,8 +167,14 @@ function doGet(e) {
           const formattedDate = r[3] instanceof Date
             ? Utilities.formatDate(r[3], ss.getSpreadsheetTimeZone(), 'yyyy-MM-dd')
             : String(r[3] || '');
+          const orderItems = itemsByOrder[orderNo] || [];
+          const rawOrderType = String(r[10] || '').toUpperCase();
+          const detectedType = rawOrderType === 'NEW'
+            ? 'NEW'
+            : (orderItems.length > 0 && orderItems.every(it => it.itemType === 'NEW') ? 'NEW' : 'REPEAT');
           return {
             id: String(r[0] || Utilities.getUuid()),
+            orderType: detectedType,
             orderNumber: orderNo,
             shopPrefix: String(r[2] || ''),
             date: formattedDate,
@@ -160,7 +183,7 @@ function doGet(e) {
             receivedAt: receivedAt,
             createdBy: String(r[8] || 'admin'),
             createdAt: r[9] ? Number(r[9]) : Date.now(),
-            items: itemsByOrder[orderNo] || [],
+            items: orderItems,
           };
         });
 
@@ -349,12 +372,12 @@ function doPost(e) {
       return [
         o.id, o.orderNumber, o.shopPrefix, o.date, o.orderQty,
         o.receivedByAdmin ? 'YES' : 'NO', o.receivedAt || '', daysLeft,
-        o.createdBy || '', o.createdAt || now
+        o.createdBy || '', o.createdAt || now, o.orderType || 'REPEAT'
       ];
     });
     writeSheetRows(ss, SHEETS.ORDERS, [
       'ID', 'Order Number', 'Shop Prefix', 'Date', 'Order Qty',
-      'Received By Admin', 'Received At', 'Days Left', 'Created By', 'Created At'
+      'Received By Admin', 'Received At', 'Days Left', 'Created By', 'Created At', 'Order Type'
     ], orderRows);
 
     const itemRows = [];
@@ -363,13 +386,20 @@ function doPost(e) {
         itemRows.push([
           o.orderNumber, o.shopPrefix, o.date, item.modelNumber,
           item.colour, item.sizeName, JSON.stringify(item.sizeQtys || []),
-          item.totalQty, item.imageUrl
+          item.totalQty, item.imageUrl || '',
+          item.itemType || o.orderType || 'REPEAT',
+          item.category || '',
+          item.brand || '',
+          item.fabric || '',
+          item.modelCount || '',
+          item.qtyPerSize || ''
         ]);
       });
     });
     writeSheetRows(ss, SHEETS.ORDER_ITEMS, [
       'Order Number', 'Shop Prefix', 'Date', 'Model Number',
-      'Colour', 'Size Name', 'Size Breakdown', 'Item Total Qty', 'Image URL'
+      'Colour', 'Size Name', 'Size Breakdown', 'Item Total Qty', 'Image URL',
+      'Item Type', 'Category', 'Brand', 'Fabric', 'Total Model Order', 'Qty Per Size'
     ], itemRows);
 
     const settings = db.settings || {};
@@ -399,16 +429,27 @@ function doPost(e) {
       const orderNo = String(payload.reason).replace('Order ', '').trim();
       const matchedOrder = activeOrders.filter(o => o.orderNumber === orderNo)[0];
       if (emails.length > 0 && matchedOrder) {
+        const isNewOrder = String(matchedOrder.orderType || '').toUpperCase() === 'NEW';
         const lines = (matchedOrder.items || []).map(function(item, idx) {
           const sizes = (item.sizeQtys || [])
             .filter(function(s) { return s.qty > 0; })
             .map(function(s) { return s.size + ':' + s.qty; })
             .join(', ');
+          if (item.itemType === 'NEW' || isNewOrder) {
+            return (idx + 1) + '. NEW MODEL | Size: ' + item.sizeName +
+              (item.category ? ' | Cat: ' + item.category : '') +
+              (item.brand ? ' | Brand: ' + item.brand : '') +
+              (item.colour ? ' | Colour: ' + item.colour : '') +
+              (item.fabric ? ' | Fabric: ' + item.fabric : '') +
+              (item.modelCount ? ' | Total Model Order: ' + item.modelCount : '') +
+              ' | ' + sizes + ' (Total: ' + item.totalQty + ')';
+          }
           return (idx + 1) + '. ' + item.modelNumber + ' | Colour: ' + item.colour + ' | ' + sizes + ' (Total: ' + item.totalQty + ')';
         }).join('\\n');
 
+        const orderHeading = isNewOrder ? 'Sara New Model Order' : 'Sara Repeat Model Order';
         const plainBody =
-          'Sara Repeat Model Order\\n' +
+          orderHeading + '\\n' +
           'Order No: ' + matchedOrder.orderNumber + '\\n' +
           'Shop: ' + matchedOrder.shopPrefix + '\\n' +
           'Date: ' + matchedOrder.date + '\\n' +
@@ -419,7 +460,7 @@ function doPost(e) {
           try {
             MailApp.sendEmail(
               String(email).trim(),
-              'Sara Repeat Model Order: ' + matchedOrder.orderNumber + ' (' + matchedOrder.shopPrefix + ') - Qty ' + matchedOrder.orderQty,
+              orderHeading + ': ' + matchedOrder.orderNumber + ' (' + matchedOrder.shopPrefix + ') - Qty ' + matchedOrder.orderQty,
               plainBody
             );
           } catch (mailErr) {}
